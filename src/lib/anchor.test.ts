@@ -9,7 +9,14 @@ const store = vi.hoisted(() => ({ records: [] as Rec[], anchors: new Map<number,
 vi.mock('./db.ts', () => ({
   db: {
     transaction: (_mode: string, _table: unknown, work: () => Promise<void>) => work(),
-    records: { orderBy: () => ({ last: async () => store.records.at(-1) }) },
+    records: {
+      orderBy: () => ({ last: async () => store.records.at(-1) }),
+      where: () => ({
+        above: (seq: number) => ({
+          filter: (keep: (rec: Rec) => boolean) => ({ count: async () => store.records.filter((rec) => rec.seq > seq && keep(rec)).length }),
+        }),
+      }),
+    },
     anchors: {
       toArray: async () => [...store.anchors.values()],
       add: async (a: Anchor) => {
@@ -308,6 +315,40 @@ test('relay: strangers can use at most 10 anchors per app session', async () => 
   await anchorHeld(net, newRelayLimits(), 10_000)
   expect(sent).toHaveLength(10)
   expect([...store.held.values()].filter((h) => !h.anchored)).toHaveLength(2)
+})
+
+test('sync: a stranger sending new fingerprints cannot spend our test ETH, but our own records and a tap always anchor', async () => {
+  vi.useFakeTimers()
+  const chain = fakeNetwork()
+  const add = async (kind: 'witness' | 'visit') => {
+    const prev = store.records.at(-1)!
+    const draft = { seq: prev.seq + 1, deviceId: 'device-1', ts: 1, kind, iv: '', ct: 'x', prevHash: prev.hash }
+    store.records.push(await seal(draft, device.privateKey))
+  }
+  const sync = startSync(chain.net, () => {})
+  await vi.waitFor(() => expect(chain.sent).toHaveLength(1))
+
+  for (let i = 0; i < 5; i++) {
+    await add('witness')
+    sync.trigger()
+    await vi.advanceTimersByTimeAsync(2000)
+  }
+  expect(chain.sent).toHaveLength(2)
+
+  await add('visit')
+  sync.trigger()
+  await vi.waitFor(() => expect(chain.sent).toHaveLength(3))
+
+  for (let i = 0; i < 20; i++) {
+    await add('witness')
+    sync.trigger()
+    await vi.advanceTimersByTimeAsync(30_000)
+  }
+  expect(chain.sent).toHaveLength(3 + 9)
+
+  sync.trigger(true)
+  await vi.waitFor(() => expect(chain.sent).toHaveLength(13))
+  sync.stop()
 })
 
 test('relay: a newer message that arrives during the anchor is not marked as anchored', async () => {

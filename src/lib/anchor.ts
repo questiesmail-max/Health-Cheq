@@ -75,8 +75,18 @@ const DEVICE_MS = 30_000
 const MAX_PER_SESSION = 10
 
 /** So a stranger nearby can't spend this phone's test ETH. */
-export const newRelayLimits = () => ({ count: 0, last: new Map<string, number>() })
+export const newRelayLimits = () => ({ count: 0, last: new Map<string, number>(), witnesses: { count: 0, last: 0 } })
 export type RelayLimits = ReturnType<typeof newRelayLimits>
+
+/** What the volunteer saved is always anchored. Witness records alone are limited: a stranger nearby makes those for free. */
+async function mayAnchorOwn({ anchors, anchoredSeq }: { anchors: Anchor[]; anchoredSeq: number }, { witnesses }: RelayLimits, now = Date.now()) {
+  if (anchors.some((a) => a.status === 'sent')) return true
+  if ((await db.records.where('seq').above(anchoredSeq).filter((rec) => rec.kind !== 'witness').count()) > 0) return true
+  if (witnesses.count >= MAX_PER_SESSION || now - witnesses.last < DEVICE_MS) return false
+  witnesses.count++
+  witnesses.last = now
+  return true
+}
 
 /** Anchors the heads held for other phones. Returns how long to wait before trying again, if anything still has to wait. */
 export async function anchorHeld(net: Network, limits: RelayLimits, now = Date.now()) {
@@ -137,11 +147,12 @@ export function startSync(net: Network, onChange: (state: SyncState) => void, li
     clearTimeout(timer)
     let next: number | undefined
     try {
-      const { pending, held } = await syncStatus()
+      const status = await syncStatus()
+      const { pending, held } = status
       if (pending > 0 || held.some((h) => !h.anchored)) {
         next = CHECK_MS
         if (await net.isReachable()) {
-          if (pending > 0) {
+          if (pending > 0 && (asked || (await mayAnchorOwn(status, limits)))) {
             onChange({ busy: true })
             await anchorHead(net)
           }
