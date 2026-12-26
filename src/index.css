@@ -230,6 +230,7 @@ legend {
 }
 
 input:not([type='radio'], [type='checkbox']),
+select,
 textarea {
   width: 100%;
   min-height: 48px;
@@ -242,7 +243,14 @@ textarea {
   appearance: none;
 }
 
-input[aria-invalid='true'] {
+select {
+  padding-right: 40px;
+  color: inherit;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236c6c70' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E") no-repeat right 12px center / 20px;
+  text-overflow: ellipsis;
+}
+
+:is(input, select)[aria-invalid='true'] {
   border-color: var(--error);
 }
 
@@ -379,6 +387,38 @@ dt {
 dd {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* The button keeps its 48 px target without making the row taller than the date. */
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 12px;
+  margin: -12px 0;
+}
+
+.card-head .link {
+  padding: 0 0 0 8px;
+}
+
+del {
+  color: var(--secondary);
+  font-weight: 400;
+}
+
+dd del {
+  margin-right: 4px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .flag {

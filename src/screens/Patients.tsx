@@ -12,7 +12,7 @@ export function Patients({ records: { patients, unreadable }, onOpen, onLoadDemo
   const [failure, setFailure] = useState<unknown>()
   const wanted = search.trim().toLowerCase()
   // An unreadable visit can't say whose it is, so never claim there were none.
-  const noVisits = unreadable.some((rec) => rec.kind === 'visit') ? 'No readable visits' : 'No visits yet'
+  const noVisits = unreadable.some((rec) => rec.kind !== 'patient') ? 'No readable visits' : 'No visits yet'
   const shown = patients.filter((p) => p.fullName.toLowerCase().includes(wanted))
 
   async function loadDemo() {
@@ -71,7 +71,7 @@ export function Patients({ records: { patients, unreadable }, onOpen, onLoadDemo
             <li key={rec.seq} className="card row unreadable">
               <strong>{UNREADABLE}</strong>
               <span className="meta">
-                {rec.kind === 'patient' ? 'Patient' : 'Visit'} saved {formatDate(rec.ts)}
+                {rec.kind[0].toUpperCase() + rec.kind.slice(1)} saved {formatDate(rec.ts)}
               </span>
             </li>
           ))}

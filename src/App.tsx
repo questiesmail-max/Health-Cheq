@@ -4,7 +4,7 @@ import { ErrorNote, Icon, StatusStrip } from './components.tsx'
 import { append } from './lib/chain.ts'
 import { db } from './lib/db.ts'
 import { demoRecords } from './lib/demo.ts'
-import { readRecords, type Records } from './lib/patients.ts'
+import { readRecords, type Records, type VisitView } from './lib/patients.ts'
 import { isSetUp } from './lib/session.ts'
 import { AddPatient } from './screens/AddPatient.tsx'
 import { AddVisit } from './screens/AddVisit.tsx'
@@ -19,7 +19,7 @@ import { useAutoLock } from './useAutoLock.ts'
 import { useMesh } from './useMesh.ts'
 import { useSync } from './useSync.ts'
 
-type Screen = { name: 'patients' | 'add' | 'verify' | 'sync' } | { name: 'patient' | 'addVisit'; id: string }
+type Screen = { name: 'patients' | 'add' | 'verify' | 'sync' } | { name: 'patient'; id: string } | { name: 'addVisit'; id: string; correcting?: VisitView }
 
 const TABS = [
   ['patients', 'Patients'],
@@ -112,7 +112,7 @@ export default function App() {
     }
   }
 
-  async function save(kind: 'patient' | 'visit', payload: { id: string } | { patientId: string }) {
+  async function save(kind: 'patient' | 'visit' | 'correction', payload: { id: string } | { patientId: string }) {
     if (!key) return
     await append(key, kind, payload)
     // From here the record is saved: reload() reports its own errors, so they never look like a failed save.
@@ -148,17 +148,20 @@ export default function App() {
       ) : screen.name === 'patient' && patient ? (
         <PatientDetail
           patient={patient}
-          unreadableVisits={records.unreadable.filter((rec) => rec.kind === 'visit').length}
+          unreadableVisits={records.unreadable.filter((rec) => rec.kind !== 'patient').length}
           anchoredSeq={sync.anchoredSeq}
           justSaved={toast !== ''}
           onBack={home}
           onAddVisit={() => setScreen({ name: 'addVisit', id: patient.id })}
+          onCorrect={(visit) => setScreen({ name: 'addVisit', id: patient.id, correcting: visit })}
         />
       ) : screen.name === 'addVisit' && patient ? (
         <AddVisit
           patient={patient}
+          correcting={screen.correcting}
+          others={records.patients.filter((p) => p.info && p.id !== patient.id)}
           onBack={() => setScreen({ name: 'patient', id: patient.id })}
-          onSave={(v) => save('visit', v)}
+          onSave={(v) => save('refSeq' in v ? 'correction' : 'visit', v)}
         />
       ) : screen.name === 'verify' ? (
         <Verify onRecordsChanged={reload} />
