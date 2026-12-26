@@ -1,5 +1,5 @@
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ErrorNote, Icon, StatusStrip } from './components.tsx'
 import { append } from './lib/chain.ts'
 import { db } from './lib/db.ts'
@@ -39,6 +39,7 @@ export default function App() {
   const [records, setRecords] = useState<Records>()
   const [screen, setScreen] = useState<Screen>(HOME)
   const [toast, setToast] = useState('')
+  const loadingDemo = useRef(false) // here, not in Patients: leaving that screen must not allow a second load
 
   useEffect(() => {
     isSetUp().then(setReady, setFailure)
@@ -126,10 +127,12 @@ export default function App() {
   }
 
   async function loadDemo() {
-    if (!key) return
+    if (!key || loadingDemo.current) return
+    loadingDemo.current = true
     try {
       for (const { kind, payload } of demoRecords()) await append(key, kind, payload)
     } finally {
+      loadingDemo.current = false
       await reload()
       sync.trigger()
       mesh.announce()
