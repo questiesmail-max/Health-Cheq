@@ -18,7 +18,7 @@ import type { Network, Receipt } from './anchor.ts'
 import { isSimulatedOffline } from './online.ts'
 
 const RPC = import.meta.env.VITE_ALCHEMY_URL
-const CONTRACT = import.meta.env.VITE_CONTRACT_ADDRESS as Address
+export const CONTRACT = import.meta.env.VITE_CONTRACT_ADDRESS as Address
 const ABI = parseAbi([
   'function anchor(bytes32 head, uint64 count)',
   'function anchoredAt(bytes32 head) view returns (uint256)',

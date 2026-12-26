@@ -13,8 +13,10 @@
   "dependencies": {
     "@capacitor/browser": "9.0.3",
     "@capacitor/core": "9.2.0",
+    "@capacitor/filesystem": "9.0.0",
     "@capacitor/haptics": "9.0.0",
     "@capacitor/ios": "9.2.0",
+    "@capacitor/share": "9.0.3",
     "dexie": "4.4.7",
     "dexie-react-hooks": "4.4.0",
     "react": "19.3.1",
@@ -23,6 +25,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "9.2.0",
+    "@types/fhir": "0.0.44",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

@@ -23,6 +23,7 @@ export type VisitView = Visit & {
 }
 export type PatientView = Pick<Patient, 'id' | 'fullName'> & {
   info?: Patient // missing when the patient record can't be read
+  seq?: number // the patient record; missing with info
   ts: number
   visits: VisitView[]
   moved: VisitView[] // saved here by mistake, then corrected to another patient
@@ -42,7 +43,7 @@ export async function readRecords(key: CryptoKey, all: Rec[]) {
     if (payloads[i] === undefined) unreadable.push(rec)
     else if (rec.kind === 'patient') {
       const info = payloads[i] as Patient
-      patients.set(info.id, { id: info.id, fullName: info.fullName, info, ts: rec.ts, visits: [], moved: [] })
+      patients.set(info.id, { id: info.id, fullName: info.fullName, info, seq: rec.seq, ts: rec.ts, visits: [], moved: [] })
     } else if (rec.kind === 'correction') {
       const { refSeq, reason, ...visit } = payloads[i] as Correction
       const before = visits.get(refSeq)
