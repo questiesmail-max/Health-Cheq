@@ -26,7 +26,7 @@ function versions(visit: VisitView): VisitView[] {
 
 /** The current value, with each different earlier one struck through before it. */
 function Value({ of, read, children }: { of: VisitView; read: (v: VisitView) => string | number | undefined; children?: ReactNode }) {
-  const [now, ...earlier] = versions(of).map(read).filter((value, i, all) => value !== all[i - 1])
+  const [now, ...earlier] = versions(of).map(read).filter((value, i, all) => i === 0 || value !== all[i - 1])
   return (
     <>
       {earlier.reverse().map(
