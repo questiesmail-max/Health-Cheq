@@ -6,6 +6,8 @@ export type ChainInfo = { deviceId: string; publicKey: string; head: string; cou
 
 type Input = { patients: PatientView[]; hashes: Map<number, string>; chain: ChainInfo; exportedAt: number }
 
+// References inside a Bundle resolve against each entry's address. There is no server, so it uses a domain that can never exist.
+const BASE = 'https://health-cheq.invalid/fhir'
 const HL7 = 'http://terminology.hl7.org/CodeSystem'
 const GENDER = { Male: 'male', Female: 'female', Other: 'other' } as const
 
@@ -161,5 +163,6 @@ export function toFhirBundle({ patients, hashes, chain, exportedAt }: Input): Bu
     recorded: new Date(exportedAt).toISOString(),
     agent: [{ who: { display: chain.deviceId } }],
   }
-  return { resourceType: 'Bundle', type: 'collection', entry: [...resources, provenance].map((resource) => ({ resource })) }
+  const entry = [...resources, provenance].map((resource) => ({ fullUrl: `${BASE}/${resource.resourceType}/${resource.id}`, resource }))
+  return { resourceType: 'Bundle', type: 'collection', entry }
 }

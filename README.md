@@ -25,7 +25,8 @@ With no internet, phones that are close to each other swap signed fingerprints o
 | Records that aren't anchored yet | Someone who controls the phone can rebuild the chain from that point with new, valid signatures |
 | A forgotten passphrase | Nobody can recover it, so the records can't be read again |
 | A rooted phone, or one taken while unlocked | The key is in memory and the records are on screen |
-| A weak passphrase | Someone with a copy of the storage can keep guessing. The app asks for 8 characters or more |
+| An exported FHIR file | It is plain text, so anyone who gets it can read it |
+| A weak passphrase | Someone with a copy of the storage, or of an exported chain file, can keep guessing. The app asks for 8 characters or more |
 | Whether a record was true | The chain shows that a record changed, not that it was right when it was saved |
 
 **One limit to know:** someone who rewrites the chain *and* deletes the app's saved anchors still passes Verify inside the app. Only Basescan, or another phone that holds the fingerprint, shows it.
@@ -41,6 +42,15 @@ With no internet, phones that are close to each other swap signed fingerprints o
 - **Names and villages** have no length limit. A pasted text of about 100,000 characters isn't saved.
 - **App switcher:** iOS may show the last screen there, patient names included.
 - **No Content Security Policy yet.** Typed text is always shown as text, never run as code.
+
+## Export for a clinic
+
+**Export for clinic** on a patient, or **Export all patients** on Sync, writes two files and opens the share sheet. It works offline. The app sends nothing itself: the volunteer confirms first and picks where the files go.
+
+- `healthcheq-fhir-<date>.json`: a [FHIR R4](https://hl7.org/fhir/R4/) Bundle a clinic system can import. **Names and readings are in plain text.**
+- `healthcheq-chain-<date>.json`: the whole chain, still encrypted, for every patient on the phone. With the clinic passphrase, someone can check the values against the chain.
+
+The FHIR file links to the chain, but it isn't signed. A record that can't be read is left out, and the app says so. A value that a correction removed isn't in the file.
 
 ## Contract
 

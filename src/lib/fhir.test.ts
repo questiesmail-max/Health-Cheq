@@ -37,7 +37,8 @@ const codes = (o?: Observation) => o?.code.coding?.map((c) => c.code)
 test('one patient and one visit become the agreed resources, codes and units', async () => {
   const { bundle, all, of, part } = await bundleOf([row(0, 'genesis'), await rec(1, 'patient', patient(ANA)), await rec(2, 'visit', visit({ tempC: 36.8, spo2: 97 }))])
   expect(bundle.type).toBe('collection')
-  expect(bundle.entry!.every((e) => e.fullUrl === undefined)).toBe(true)
+  // The HL7 validator needs a fullUrl on every entry to resolve "Patient/<id>" inside the file.
+  for (const { fullUrl, resource } of bundle.entry!) expect(fullUrl).toBe(`https://health-cheq.invalid/fhir/${resource!.resourceType}/${resource!.id}`)
   expect(all.map((r) => r.resourceType)).toEqual(['Patient', 'Consent', 'Encounter', 'Observation', 'Observation', 'Observation', 'Observation', 'Provenance'])
 
   expect(of<Patient>('Patient')[0]).toMatchObject({ id: ANA, name: [{ text: 'Test Person' }], gender: 'female', birthDate: '1950', address: [{ text: 'Mae Rim' }] })
