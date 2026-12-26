@@ -30,7 +30,7 @@ const RESULT: Record<Status, string> = {
 const look = (status: Status) => (status === 'intact' || status === 'unverified' ? status : 'broken')
 const MARK = { intact: 'check', broken: 'cross', unverified: 'bang' } as const
 const START = { done: 0, total: 1 }
-const short = (hash: string) => `${hash.slice(0, 6)}…${hash.slice(-4)}`
+const short = (hash: string) => `${String(hash).slice(0, 6)}…${String(hash).slice(-4)}` // String: a changed record can lack a hash
 
 type Result = {
   recs: Rec[]
