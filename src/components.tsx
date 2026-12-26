@@ -2,11 +2,11 @@ import type { InputHTMLAttributes, ReactNode } from 'react'
 import { BaseError } from 'viem'
 import { useOnline } from './useOnline.ts'
 
-export function OnlineBadge() {
+export function StatusStrip({ pending }: { pending: number }) {
   const online = useOnline()
   return (
-    <p role="status" className={online ? 'status online' : 'status offline'}>
-      {online ? 'Online' : 'Offline'}
+    <p role="status" className={online ? 'strip' : 'strip offline'}>
+      {online ? 'Online' : 'Offline'} · {pending} pending
     </p>
   )
 }

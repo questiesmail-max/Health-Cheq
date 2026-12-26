@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ErrorNote, Header, Input, OnlineBadge } from '../components.tsx'
+import { ErrorNote, Header, Input } from '../components.tsx'
 import { unlock } from '../lib/session.ts'
 
 type Props = { onUnlocked: (key: CryptoKey) => void; onForgot: () => void }
@@ -36,7 +36,6 @@ export function Unlock({ onUnlocked, onForgot }: Props) {
   return (
     <main>
       <Header title="Health Cheq" />
-      <OnlineBadge />
       <form
         onSubmit={(e) => {
           e.preventDefault()

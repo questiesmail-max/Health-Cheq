@@ -17,8 +17,8 @@ export function useSync(unlocked: boolean): Sync {
   )
 
   useEffect(() => {
+    void refresh() // while locked too: the strip shows the pending count on every screen
     if (!unlocked) return
-    void refresh()
     const sync = startSync(network, (next) => {
       setState(next)
       void refresh()

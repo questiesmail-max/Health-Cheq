@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnchorBadge, ErrorNote } from '../components.tsx'
 import { formatDate } from '../format.ts'
@@ -5,6 +6,7 @@ import { checkAnchors, headsNotOnChain, syncStatus } from '../lib/anchor.ts'
 import { verifyChain, type Status } from '../lib/chain.ts'
 import { db, type Rec } from '../lib/db.ts'
 import { network } from '../lib/network.ts'
+import { isSimulatedOffline, simulateOffline } from '../lib/online.ts'
 import { isTampered, tamper, undoTamper } from '../lib/tamper.ts'
 
 const KIND: Record<Rec['kind'], string> = {
@@ -61,6 +63,7 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
   const [failure, setFailure] = useState<unknown>()
   const [panelOpen, setPanelOpen] = useState(false)
   const [tampered, setTampered] = useState(false)
+  const [offline, setOffline] = useState(isSimulatedOffline)
   const taps = useRef<number[]>([])
   const breakRow = useRef<HTMLLIElement>(null)
 
@@ -118,9 +121,8 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
     }
   }
 
-
   return (
-    <main className="with-bottom-button">
+    <main className={panelOpen ? 'with-bottom-button with-demo-controls' : 'with-bottom-button'}>
       <header className="title-row">
         <h1>Chain Inspector</h1>
         <button type="button" className="logo" aria-label="Health Cheq" onClick={tapLogo}>
@@ -129,23 +131,6 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
           </svg>
         </button>
       </header>
-
-      {panelOpen && (
-        <section className="card" aria-label="Demo controls">
-          {tampered ? (
-            <button type="button" className="primary" onClick={() => void change(undoTamper).then(verifyNow)}>
-              Undo tamper
-            </button>
-          ) : (
-            <button type="button" className="primary danger" onClick={() => void change(tamper)}>
-              Tamper (demo)
-            </button>
-          )}
-          <button type="button" className="link" onClick={() => setPanelOpen(false)}>
-            Close
-          </button>
-        </section>
-      )}
 
       {failure !== undefined && <ErrorNote message="The check didn't finish. Tap Verify now to try again." cause={failure} />}
       {progress && <progress aria-label="Checking records" value={progress.done} max={progress.total} />}
@@ -223,6 +208,36 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
       )}
 
       <div className="bottom-bar">
+        {/* In the fixed bar, so Undo stays in reach after the list scrolls to the changed record. */}
+        {panelOpen && (
+          <section className="demo-controls" aria-label="Demo controls">
+            {tampered ? (
+              <button type="button" className="primary" onClick={() => void change(undoTamper).then(verifyNow)}>
+                Undo tamper
+              </button>
+            ) : (
+              <button type="button" className="primary danger" onClick={() => void change(tamper)}>
+                Tamper (demo)
+              </button>
+            )}
+            <button type="button" className="link" onClick={() => setPanelOpen(false)}>
+              Close
+            </button>
+            {!Capacitor.isNativePlatform() && (
+              <label className="choice">
+                <input
+                  type="checkbox"
+                  checked={offline}
+                  onChange={(e) => {
+                    setOffline(e.target.checked)
+                    simulateOffline(e.target.checked)
+                  }}
+                />
+                Simulate offline
+              </label>
+            )}
+          </section>
+        )}
         <button type="button" className="primary" disabled={progress !== undefined} onClick={verifyNow}>
           {progress ? 'Checking…' : 'Verify now'}
         </button>

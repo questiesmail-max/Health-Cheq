@@ -4,6 +4,10 @@ Health records that survive no signal, and show any change.
 
 An offline-first iPhone app for Thai village health volunteers making home visits with no signal.
 
+## Demo
+
+Tap **Load demo data** on the empty Patients screen for five made-up patients. [DEMO.md](DEMO.md) has every tap of the 90-second demo.
+
 ## Contract
 
 `HealthCheqAnchor` on Base Sepolia (a test network): [`0xc83AC3272482E2BCf2Ad15B819578C499F9Fb005`](https://sepolia.basescan.org/address/0xc83AC3272482E2BCf2Ad15B819578C499F9Fb005#code)

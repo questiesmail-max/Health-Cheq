@@ -1,8 +1,9 @@
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { useCallback, useEffect, useState } from 'react'
-import { ErrorNote } from './components.tsx'
+import { ErrorNote, StatusStrip } from './components.tsx'
 import { append } from './lib/chain.ts'
 import { db } from './lib/db.ts'
+import { demoRecords } from './lib/demo.ts'
 import { readRecords, type Records } from './lib/patients.ts'
 import { isSetUp } from './lib/session.ts'
 import { AddPatient } from './screens/AddPatient.tsx'
@@ -65,18 +66,33 @@ export default function App() {
     setKey(newKey)
   }
 
+  const strip = <StatusStrip pending={sync.pending} />
+
   if (failure !== undefined) {
     return (
-      <main>
-        <ErrorNote message="Can't open the records on this phone. Close the app and open it again." cause={failure} />
-      </main>
+      <>
+        {strip}
+        <main>
+          <ErrorNote message="Can't open the records on this phone. Close the app and open it again." cause={failure} />
+        </main>
+      </>
     )
   }
   if (ready === undefined) return null
   if (!key || !records) {
-    if (!ready) return <SetUp onUnlocked={(k) => void open(k).catch(setFailure)} />
-    if (forgot) return <Forgot onBack={() => setForgot(false)} />
-    return <Unlock onUnlocked={(k) => void open(k).catch(setFailure)} onForgot={() => setForgot(true)} />
+    const onUnlocked = (k: CryptoKey) => void open(k).catch(setFailure)
+    return (
+      <>
+        {strip}
+        {!ready ? (
+          <SetUp onUnlocked={onUnlocked} />
+        ) : forgot ? (
+          <Forgot onBack={() => setForgot(false)} />
+        ) : (
+          <Unlock onUnlocked={onUnlocked} onForgot={() => setForgot(true)} />
+        )}
+      </>
+    )
   }
 
   async function reload() {
@@ -100,12 +116,23 @@ export default function App() {
     Haptics.impact({ style: ImpactStyle.Light }).catch(() => {})
   }
 
+  async function loadDemo() {
+    if (!key) return
+    try {
+      for (const { kind, payload } of demoRecords()) await append(key, kind, payload)
+    } finally {
+      await reload()
+      sync.trigger()
+    }
+  }
+
   const patient = 'id' in screen ? records.patients.find((p) => p.id === screen.id) : undefined
   const home = () => setScreen(HOME)
   const tab = screen.name === 'verify' || screen.name === 'sync' ? screen.name : 'patients'
 
   return (
     <>
+      {strip}
       {screen.name === 'addPatient' ? (
         <AddPatient patients={records.patients} onBack={home} onSave={(p) => save('patient', p)} />
       ) : screen.name === 'patient' && patient ? (
@@ -131,6 +158,7 @@ export default function App() {
           records={records}
           onOpen={(id) => setScreen({ name: 'patient', id })}
           onAdd={() => setScreen({ name: 'addPatient' })}
+          onLoadDemo={loadDemo}
         />
       )}
       {screen.name !== 'addPatient' && screen.name !== 'addVisit' && (

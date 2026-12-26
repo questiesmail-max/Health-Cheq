@@ -15,6 +15,7 @@ import {
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { baseSepolia } from 'viem/chains'
 import type { Network, Receipt } from './anchor.ts'
+import { isSimulatedOffline } from './online.ts'
 
 const RPC = import.meta.env.VITE_ALCHEMY_URL
 const CONTRACT = import.meta.env.VITE_CONTRACT_ADDRESS as Address
@@ -59,7 +60,8 @@ function toReceipt({ status, gasUsed, effectiveGasPrice, ...rest }: TransactionR
 }
 
 export const network: Network = {
-  isReachable: () =>
+  isReachable: async () =>
+    !isSimulatedOffline() &&
     checker.request({ method: 'eth_blockNumber' }).then(
       () => true,
       () => false,

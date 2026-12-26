@@ -1,6 +1,6 @@
 import { Browser } from '@capacitor/browser'
 import { useEffect, useState } from 'react'
-import { ErrorNote, Header, OnlineBadge } from '../components.tsx'
+import { ErrorNote, Header } from '../components.tsx'
 import { formatDate } from '../format.ts'
 import type { Anchor } from '../lib/db.ts'
 import { burnerAddress, burnerFunds, explorerUrl } from '../lib/network.ts'
@@ -47,7 +47,6 @@ export function Sync({ anchors, pending, busy, error, trigger }: SyncProps) {
   return (
     <main className="with-bottom-button">
       <Header title="Sync" />
-      <OnlineBadge />
       <section className="card" aria-live="polite">
         <h2>Pending: {pending}</h2>
         <p className="meta">

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { isSimulatedOffline } from './lib/online.ts'
 
 function subscribe(onChange: () => void) {
   window.addEventListener('online', onChange)
@@ -9,4 +10,4 @@ function subscribe(onChange: () => void) {
   }
 }
 
-export const useOnline = () => useSyncExternalStore(subscribe, () => navigator.onLine)
+export const useOnline = () => useSyncExternalStore(subscribe, () => navigator.onLine && !isSimulatedOffline())
