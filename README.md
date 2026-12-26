@@ -12,6 +12,36 @@ Tap **Load demo data** on the empty Patients screen for five made-up patients. [
 
 With no internet, phones that are close to each other swap signed fingerprints of their records over Bluetooth and Wi-Fi, and the first one that gets internet anchors them all. Only the fingerprint is sent, never patient data. Both apps must be open. iPhone app only.
 
+## Threat model
+
+| Protected | How |
+|---|---|
+| Records on a lost or copied phone | AES-256-GCM. The key is made from the passphrase and stays in memory while the app is unlocked |
+| History up to the last anchor | Changing, removing or reordering a record breaks the chain or no longer matches the fingerprint on Base Sepolia |
+| Patients' privacy on-chain and nearby | Only fingerprints, record counts and random device IDs are sent, never patient data, not even encrypted |
+
+| Not protected | Why |
+|---|---|
+| Records that aren't anchored yet | Someone who controls the phone can rebuild the chain from that point with new, valid signatures |
+| A forgotten passphrase | Nobody can recover it, so the records can't be read again |
+| A rooted phone, or one taken while unlocked | The key is in memory and the records are on screen |
+| A weak passphrase | Someone with a copy of the storage can keep guessing. The app asks for 8 characters or more |
+| Whether a record was true | The chain shows that a record changed, not that it was right when it was saved |
+
+**One limit to know:** someone who rewrites the chain *and* deletes the app's saved anchors still passes Verify inside the app. Only Basescan, or another phone that holds the fingerprint, shows it.
+
+## Known limits
+
+- **Nearby phones:** the first key seen for a device ID is trusted, so a hostile phone that arrives first can claim another phone's ID. Strangers nearby can add witness records to the chain. At most 20 fingerprints are held for others, and older ones make room even if they aren't anchored yet.
+- **Nearby phones after auto-lock:** the app may stay visible to other phones, under its random ID, until it is unlocked again.
+- **Anchor account:** its key is stored unencrypted on the phone and survives "Forget all data". It holds test ETH only. A real version would use a relayer.
+- **Stuck anchor:** if a transaction was signed but never sent, and network fees then rise a lot, anchoring waits until they drop. No records are lost.
+- **Times** come from the phone's clock, so a wrong clock gives wrong times.
+- **Corrections** work for visits, not for a patient's name, birth year or village.
+- **Names and villages** have no length limit. A pasted text of about 100,000 characters isn't saved.
+- **App switcher:** iOS may show the last screen there, patient names included.
+- **No Content Security Policy yet.** Typed text is always shown as text, never run as code.
+
 ## Contract
 
 `HealthCheqAnchor` on Base Sepolia (a test network): [`0xc83AC3272482E2BCf2Ad15B819578C499F9Fb005`](https://sepolia.basescan.org/address/0xc83AC3272482E2BCf2Ad15B819578C499F9Fb005#code)
