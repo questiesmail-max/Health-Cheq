@@ -45,10 +45,10 @@ With no internet, phones that are close to each other swap signed fingerprints o
 
 ## Export for a clinic
 
-**Export for clinic** on a patient, or **Export all patients** on Sync, writes two files and opens the share sheet. It works offline. The app sends nothing itself: the volunteer confirms first and picks where the files go.
+**Export for clinic** on a patient, or **Export all patients** on Sync, opens the share sheet. It works offline. The app sends nothing itself: the volunteer confirms first and picks where the files go.
 
 - `healthcheq-fhir-<date>.json`: a [FHIR R4](https://hl7.org/fhir/R4/) Bundle a clinic system can import. **Names and readings are in plain text.**
-- `healthcheq-chain-<date>.json`: the whole chain, still encrypted, for every patient on the phone. With the clinic passphrase, someone can check the values against the chain.
+- `healthcheq-chain-<date>.json`: only with **Export all patients**. The whole chain, still encrypted. With the clinic passphrase, someone can check the values against the chain.
 
 The FHIR file links to the chain, but it isn't signed. A record that can't be read is left out, and the app says so. A value that a correction removed isn't in the file.
 

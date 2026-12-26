@@ -107,7 +107,7 @@ export function toFhirBundle({ patients, hashes, chain, exportedAt }: Input): Bu
         ...link(seq),
         status: 'active',
         scope: concept(`${HL7}/consentscope`, ['patient-privacy', 'Privacy Consent']),
-        category: [loinc(['59284-0', 'Patient Consent'])],
+        category: [loinc(['59284-0', 'Consent Document'])],
         patient: { reference: `Patient/${id}` },
         dateTime: iso(ts),
         policyRule: { text: 'The patient agreed that the volunteer keeps their health record in Health Cheq.' }, // R4 rule ppc-1 asks for one

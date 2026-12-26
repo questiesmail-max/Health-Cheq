@@ -92,11 +92,10 @@ export async function exportForClinic(key: CryptoKey, patientId?: string) {
   })
 
   const date = new Date(now).toLocaleDateString('sv-SE') // YYYY-MM-DD in the phone's own time zone
-  const shared = await share([
-    { name: `healthcheq-fhir-${date}.json`, text: JSON.stringify(bundle, null, 2) },
-    // Still encrypted. With the clinic passphrase and this salt, someone can check the values above against the chain.
-    { name: `healthcheq-chain-${date}.json`, text: JSON.stringify({ salt: toB64(setup.salt), records: recs }, null, 2) },
-  ])
+  const files = [{ name: `healthcheq-fhir-${date}.json`, text: JSON.stringify(bundle, null, 2) }]
+  // Still encrypted, to check the values above against the chain. It holds every patient, so it never goes with a single one.
+  if (patientId === undefined) files.push({ name: `healthcheq-chain-${date}.json`, text: JSON.stringify({ salt: toB64(setup.salt), records: recs }, null, 2) })
+  const shared = await share(files)
   if (!shared) return 'Nothing was exported.'
 
   const visits = (from: typeof patients) => from.reduce((sum, p) => sum + p.visits.length, 0)
