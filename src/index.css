@@ -311,6 +311,7 @@ dd {
   color: #fff;
   font-weight: 600;
   white-space: nowrap;
+  pointer-events: none;
 }
 
 .toast.hidden {
