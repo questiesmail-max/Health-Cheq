@@ -4,6 +4,7 @@ import { ErrorNote, Icon, StatusStrip } from './components.tsx'
 import { append } from './lib/chain.ts'
 import { db } from './lib/db.ts'
 import { demoRecords } from './lib/demo.ts'
+import { deleteExports, exportForClinic } from './lib/exportFhir.ts'
 import { readRecords, type Records, type VisitView } from './lib/patients.ts'
 import { isSetUp } from './lib/session.ts'
 import { AddPatient } from './screens/AddPatient.tsx'
@@ -43,6 +44,7 @@ export default function App() {
 
   useEffect(() => {
     isSetUp().then(setReady, setFailure)
+    void deleteExports()
   }, [])
 
   useEffect(() => {
@@ -157,6 +159,7 @@ export default function App() {
           onBack={home}
           onAddVisit={() => setScreen({ name: 'addVisit', id: patient.id })}
           onCorrect={(visit) => setScreen({ name: 'addVisit', id: patient.id, correcting: visit })}
+          onExport={() => exportForClinic(key, patient.id)}
         />
       ) : screen.name === 'addVisit' && patient ? (
         <AddVisit
@@ -169,7 +172,7 @@ export default function App() {
       ) : screen.name === 'verify' ? (
         <Verify onRecordsChanged={reload} />
       ) : screen.name === 'sync' ? (
-        <Sync {...sync} mesh={mesh} />
+        <Sync {...sync} mesh={mesh} onExport={records.patients.length > 0 ? () => exportForClinic(key) : undefined} />
       ) : (
         <Patients
           records={records}

@@ -575,6 +575,27 @@ progress {
   color: var(--success);
 }
 
+.confirm {
+  width: min(100% - 32px, 400px);
+  margin: auto;
+  padding: 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+}
+
+.confirm::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.confirm .actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+
 .timeline {
   padding: 16px;
   border-radius: 12px;

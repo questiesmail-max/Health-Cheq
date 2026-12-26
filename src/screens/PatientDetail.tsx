@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { Flag, Header, ProofBadges } from '../components.tsx'
+import { ExportButton } from '../ExportButton.tsx'
 import { formatDate } from '../format.ts'
 import type { PatientView, VisitView } from '../lib/patients.ts'
 import { FIELDS, vitalFlags, type Vitals } from '../lib/vitals.ts'
@@ -12,6 +13,7 @@ type Props = {
   onBack: () => void
   onAddVisit: () => void
   onCorrect: (visit: VisitView) => void
+  onExport: () => Promise<string>
 }
 
 const OPTIONAL = ['pulse', 'tempC', 'spo2', 'glucose'] satisfies (keyof Vitals)[]
@@ -97,7 +99,7 @@ function VisitCard({ visit, anchored, locking, onCorrect }: { visit: VisitView; 
   )
 }
 
-export function PatientDetail({ patient, unreadableVisits, anchoredSeq, justSaved, onBack, onAddVisit, onCorrect }: Props) {
+export function PatientDetail({ patient, unreadableVisits, anchoredSeq, justSaved, onBack, onAddVisit, onCorrect, onExport }: Props) {
   const { fullName, info, visits, moved } = patient
   const newest = Math.max(...visits.map((v) => v.lastSeq))
   return (
@@ -138,6 +140,7 @@ export function PatientDetail({ patient, unreadableVisits, anchoredSeq, justSave
         ))}
       </ul>
       {visits.length > 0 && <p className="meta">Labels like High mark values to check. They are not advice.</p>}
+      {info && <ExportButton label="Export for clinic" onExport={onExport} />}
       <div className="bottom-bar">
         <button type="button" className="primary" onClick={onAddVisit}>
           Add visit

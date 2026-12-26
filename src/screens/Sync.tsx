@@ -1,6 +1,7 @@
 import { Browser } from '@capacitor/browser'
 import { useEffect, useState } from 'react'
 import { ErrorNote, Header } from '../components.tsx'
+import { ExportButton } from '../ExportButton.tsx'
 import { formatDate, shortId } from '../format.ts'
 import type { Anchor } from '../lib/db.ts'
 import type { Mesh } from '../useMesh.ts'
@@ -30,7 +31,7 @@ function BasescanLink({ txHash, label }: { txHash: Anchor['txHash']; label: stri
   )
 }
 
-export function Sync({ anchors, pending, held, busy, error, trigger, mesh }: SyncProps & { mesh: Mesh }) {
+export function Sync({ anchors, pending, held, busy, error, trigger, mesh, onExport }: SyncProps & { mesh: Mesh; onExport?: () => Promise<string> }) {
   const [funds, setFunds] = useState<Funds>()
   const [protectedStorage, setProtectedStorage] = useState<boolean>()
   const done = anchors.filter((a) => a.status === 'anchored').sort((a, b) => b.seq - a.seq)
@@ -126,6 +127,8 @@ export function Sync({ anchors, pending, held, busy, error, trigger, mesh }: Syn
             : 'Storage: not protected. The phone may clear these records if it runs out of space.'}
         </p>
       )}
+
+      {onExport && <ExportButton label="Export all patients" onExport={onExport} />}
 
       <div className="bottom-bar">
         <button type="button" className="primary" disabled={busy || (pending === 0 && held.every((h) => h.anchored))} onClick={() => trigger(true)}>
