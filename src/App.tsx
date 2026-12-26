@@ -12,9 +12,10 @@ import { PatientDetail } from './screens/PatientDetail.tsx'
 import { Patients } from './screens/Patients.tsx'
 import { SetUp } from './screens/SetUp.tsx'
 import { Unlock } from './screens/Unlock.tsx'
+import { Verify } from './screens/Verify.tsx'
 import { useAutoLock } from './useAutoLock.ts'
 
-type Screen = { name: 'patients' | 'addPatient' } | { name: 'patient' | 'addVisit'; id: string }
+type Screen = { name: 'patients' | 'addPatient' | 'verify' } | { name: 'patient' | 'addVisit'; id: string }
 
 const HOME: Screen = { name: 'patients' }
 
@@ -69,17 +70,22 @@ export default function App() {
     return <Unlock onUnlocked={(k) => void open(k).catch(setFailure)} onForgot={() => setForgot(true)} />
   }
 
-  async function save(kind: 'patient' | 'visit', payload: { id: string } | { patientId: string }) {
+  async function reload() {
     if (!key) return
-    await append(key, kind, payload)
-    // From here the record is saved, so a reload problem must not look like a failed save.
     try {
       setRecords(await readRecords(key, await db.records.toArray()))
     } catch (error) {
-      return setFailure(error)
+      setFailure(error)
     }
+  }
+
+  async function save(kind: 'patient' | 'visit', payload: { id: string } | { patientId: string }) {
+    if (!key) return
+    await append(key, kind, payload)
+    // From here the record is saved: reload() reports its own errors, so they never look like a failed save.
+    await reload()
     setScreen({ name: 'patient', id: 'id' in payload ? payload.id : payload.patientId })
-    setToast('Saved · encrypted')
+    setToast('Saved · encrypted · chained')
     // The record is already saved; a phone without haptics is fine.
     Haptics.impact({ style: ImpactStyle.Light }).catch(() => {})
   }
@@ -104,12 +110,28 @@ export default function App() {
           onBack={() => setScreen({ name: 'patient', id: patient.id })}
           onSave={(v) => save('visit', v)}
         />
+      ) : screen.name === 'verify' ? (
+        <Verify onRecordsChanged={reload} />
       ) : (
         <Patients
           records={records}
           onOpen={(id) => setScreen({ name: 'patient', id })}
           onAdd={() => setScreen({ name: 'addPatient' })}
         />
+      )}
+      {screen.name !== 'addPatient' && screen.name !== 'addVisit' && (
+        <nav className="tabs">
+          <button type="button" aria-current={screen.name !== 'verify' ? 'page' : undefined} onClick={home}>
+            Patients
+          </button>
+          <button
+            type="button"
+            aria-current={screen.name === 'verify' ? 'page' : undefined}
+            onClick={() => setScreen({ name: 'verify' })}
+          >
+            Verify
+          </button>
+        </nav>
       )}
       <p role="status" className={toast ? 'toast' : 'toast hidden'}>
         {toast}

@@ -22,14 +22,14 @@ export type PatientView = Pick<Patient, 'id' | 'fullName'> & {
 export const UNREADABLE = "Can't read: record changed"
 
 /** Decrypts in memory for display. A record that fails is reported, never thrown. */
-export async function readRecords(key: CryptoKey, recs: Rec[]) {
+export async function readRecords(key: CryptoKey, all: Rec[]) {
+  const recs = all.filter((rec) => rec.kind === 'patient' || rec.kind === 'visit')
   const patients = new Map<string, PatientView>()
   const visits: VisitView[] = []
   const unreadable: Rec[] = []
 
   const payloads = await Promise.all(recs.map((rec) => decrypt<unknown>(key, rec).catch(() => undefined)))
   recs.forEach((rec, i) => {
-    if (rec.kind !== 'patient' && rec.kind !== 'visit') return
     if (payloads[i] === undefined) unreadable.push(rec)
     else if (rec.kind === 'patient') {
       const info = payloads[i] as Patient

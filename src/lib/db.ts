@@ -19,12 +19,14 @@ export type Setup = {
   salt: Uint8Array<ArrayBuffer>
   verifier: Box
   deviceId: string
+  privateKey: CryptoKey // not extractable
   persisted: boolean
 }
 
 export const db = new Dexie('health-cheq') as Dexie & {
   records: Table<Rec, number>
   setup: Table<Setup, string>
+  tampered: Table<Rec, number> // the original row while the demo tamper is active
 }
 
-db.version(1).stores({ records: 'seq', setup: 'id' })
+db.version(2).stores({ records: 'seq', setup: 'id', tampered: 'seq' })

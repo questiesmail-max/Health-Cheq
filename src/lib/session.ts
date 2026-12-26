@@ -1,4 +1,5 @@
-import { decrypt, deriveKey, encrypt, newSalt } from './crypto.ts'
+import { newGenesis } from './chain.ts'
+import { decrypt, deriveKey, encrypt, newDeviceKey, newSalt } from './crypto.ts'
 import { db } from './db.ts'
 
 const VERIFIER = 'health-cheq'
@@ -10,8 +11,15 @@ export async function setUp(passphrase: string) {
   const key = await deriveKey(passphrase, salt)
   const verifier = await encrypt(key, VERIFIER)
   const persisted = (await navigator.storage?.persist?.().catch(() => false)) ?? false
+  const deviceId = crypto.randomUUID()
+  const device = await newDeviceKey()
+  const genesis = await newGenesis(deviceId, device)
+  // Both or neither: a setup without its genesis record could never be verified.
   // add, not put: a second setup must never replace the salt of existing records.
-  await db.setup.add({ id: 'setup', salt, verifier, deviceId: crypto.randomUUID(), persisted })
+  await db.transaction('rw', db.setup, db.records, async () => {
+    await db.setup.add({ id: 'setup', salt, verifier, deviceId, privateKey: device.privateKey, persisted })
+    await db.records.add(genesis)
+  })
   return key
 }
 
@@ -29,7 +37,7 @@ export async function unlock(passphrase: string) {
 }
 
 export async function forgetAllData() {
-  // Salt first: without it the records stay unreadable even if deleting the rest fails.
+  // Salt and device key first: the records stay unreadable even if deleting the rest fails.
   await db.setup.clear()
   await db.delete()
 }
