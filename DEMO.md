@@ -42,6 +42,30 @@ The anchor account and its test ETH survive the reset.
 
 The numbers 16 and #13 are for a clean reset with one visit added. They grow by one for every extra visit.
 
+## With the nearby phone (adds about 15 seconds)
+
+The Mac plays a second volunteer who has internet. Skip this part if it failed in rehearsal: the taps above work without it.
+
+**Set up once:** in Xcode, choose **My Mac (Designed for iPad)** and press Run. Create a passphrase in the app on the Mac, open **Sync**, and send a little test ETH to its anchor account. Allow **Local Network** on both devices when asked.
+
+**Before every run**
+
+- [ ] The app on the Mac is unlocked on **Sync**, and its strip says **Online · 0 pending**
+- [ ] On the iPhone, Auto-Join is off for every Wi-Fi network it knows, or it goes online by itself
+- [ ] Airplane mode on, then Wi-Fi and Bluetooth off, then airplane mode off. The iPhone remembers this, so airplane mode now turns both off
+- [ ] Both apps stay open on screen: nearby phones only find each other while the app is open
+
+**Instead of 1:08 to 1:28**
+
+| Tap | What the audience sees |
+|---|---|
+| iPhone: Settings → turn on Wi-Fi and Bluetooth, join no network. Leave airplane mode on. Back to the app, **Sync** | Still **Offline**, then **Nearby phones: 1** |
+| iPhone: **Last sent** | The exact bytes that left the phone: a fingerprint, no patient data |
+| Mac: nothing | "Saw … at record #15", then **Anchored for them** |
+| Mac: **Anchored for them: view on Basescan** | The iPhone's fingerprint on the public blockchain, sent while the iPhone was offline |
+
+Each phone also saves what it saw as a **Witness** record. So after this part the iPhone has one more record and shows **2 pending** until it is online itself. #15 is for a clean reset with one visit added.
+
 ## If something goes wrong
 
 | Problem | Do this |
@@ -50,6 +74,8 @@ The numbers 16 and #13 are for a clean reset with one visit added. They grow by 
 | Online, but still **1 pending** | Keep talking about the 32 bytes. Tap **View on Basescan** anyway: until the new anchor is confirmed, it opens the one made when the demo data was loaded. |
 | No anchor opens on the phone | On the laptop, open [this earlier anchor from the iPhone](https://sepolia.basescan.org/tx/0x992df45f9376d4b4b153f5336a4c836b9fe3621c261b5de0e723258465bc3921). |
 | The app closed or locked | Open it and unlock. Nothing is lost. If it was tampered, open **Verify** and tap the check mark five times: **Undo tamper** is still there. |
+| **Nearby phones** stays 0 | Check that Wi-Fi and Bluetooth are on and both apps are open and unlocked. After 10 seconds, turn airplane mode off instead and carry on from 1:08. |
+| The Mac says **Held until this phone has internet** | The Mac is offline or its anchor account is empty. Turn airplane mode off on the iPhone instead. |
 | The phone or projector freezes | Play the backup clip. |
 
 ## Web backup

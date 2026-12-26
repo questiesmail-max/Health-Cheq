@@ -1,10 +1,11 @@
 import { Capacitor } from '@capacitor/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnchorBadge, ErrorNote } from '../components.tsx'
-import { formatDate } from '../format.ts'
+import { formatDate, shortId } from '../format.ts'
 import { checkAnchors, headsNotOnChain, syncStatus } from '../lib/anchor.ts'
 import { verifyChain, type Status } from '../lib/chain.ts'
 import { db, type Rec } from '../lib/db.ts'
+import { checkMessage } from '../lib/mesh.ts'
 import { network } from '../lib/network.ts'
 import { isSimulatedOffline, simulateOffline } from '../lib/online.ts'
 import { isTampered, tamper, undoTamper } from '../lib/tamper.ts'
@@ -35,15 +36,22 @@ type Result = {
   recs: Rec[]
   statuses: Status[]
   missing?: number // an anchored record that is no longer on this phone
+  witnesses: Map<number, string>
   anchorCount: number
   anchoredSeq: number
   onChain: 'checking' | 'confirmed' | 'unreachable'
 }
 
+async function describeWitness({ seq, ct }: Rec): Promise<[number, string]> {
+  const message = await checkMessage(ct)
+  return [seq, message ? `Saw ${shortId(message.deviceId)} at record #${message.seq}. Its signature is valid.` : "The other phone's signature is invalid."]
+}
+
 async function checkAll(onProgress: (progress: { done: number; total: number }) => void, onResult: (result: Result) => void) {
   const [recs, { anchors, anchoredSeq }] = await Promise.all([db.records.toArray(), syncStatus()])
   const statuses = await verifyChain(recs, (done) => onProgress({ done, total: recs.length }))
-  const local = { recs, anchorCount: anchors.length, anchoredSeq }
+  const witnesses = new Map(await Promise.all(recs.filter((rec) => rec.kind === 'witness').map(describeWitness)))
+  const local = { recs, witnesses, anchorCount: anchors.length, anchoredSeq }
   // The phone's own copy of the anchors is enough offline, so show that first.
   onResult({ ...local, ...checkAnchors(recs, statuses, anchors), onChain: 'checking' })
   if (anchors.length === 0) return
@@ -169,6 +177,7 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
                     #{rec.seq} {KIND[rec.kind]}
                   </strong>
                   <p className="result">{RESULT[status]}</p>
+                  {result.witnesses.has(rec.seq) && <p>{result.witnesses.get(rec.seq)}</p>}
                   {status === 'anchor' && <p>This record, or one before it, was replaced after it was anchored.</p>}
                   {status === 'intact' && <AnchorBadge anchored={rec.seq <= result.anchoredSeq} />}
                   <p className="meta">{formatDate(rec.ts)}</p>

@@ -1,8 +1,9 @@
 import { Browser } from '@capacitor/browser'
 import { useEffect, useState } from 'react'
 import { ErrorNote, Header } from '../components.tsx'
-import { formatDate } from '../format.ts'
+import { formatDate, shortId } from '../format.ts'
 import type { Anchor } from '../lib/db.ts'
+import type { Mesh } from '../useMesh.ts'
 import { burnerAddress, burnerFunds, explorerUrl } from '../lib/network.ts'
 import { storageIsProtected } from '../lib/session.ts'
 import type { Sync as SyncProps } from '../useSync.ts'
@@ -12,9 +13,9 @@ type Funds = Awaited<ReturnType<typeof burnerFunds>>
 const OFFLINE = 'No internet yet. Your records are safe and will sync later.'
 const FAILED = "Couldn't anchor yet. Your records are safe on this phone. Check the anchor account below, then tap Anchor now."
 
-function BasescanLink({ anchor, label }: { anchor: Anchor; label: string }) {
-  if (!anchor.txHash) return <p className="meta">Already on Base Sepolia from an earlier try.</p>
-  const url = explorerUrl(anchor.txHash)
+function BasescanLink({ txHash, label }: { txHash: Anchor['txHash']; label: string }) {
+  if (!txHash) return <p className="meta">Already on Base Sepolia, from an earlier try or a nearby phone.</p>
+  const url = explorerUrl(txHash)
   return (
     <a
       className="link"
@@ -29,7 +30,7 @@ function BasescanLink({ anchor, label }: { anchor: Anchor; label: string }) {
   )
 }
 
-export function Sync({ anchors, pending, busy, error, trigger }: SyncProps) {
+export function Sync({ anchors, pending, held, busy, error, trigger, mesh }: SyncProps & { mesh: Mesh }) {
   const [funds, setFunds] = useState<Funds>()
   const [protectedStorage, setProtectedStorage] = useState<boolean>()
   const done = anchors.filter((a) => a.status === 'anchored').sort((a, b) => b.seq - a.seq)
@@ -65,7 +66,7 @@ export function Sync({ anchors, pending, busy, error, trigger }: SyncProps) {
           <p>
             Records up to #{latest.seq} · {formatDate(latest.ts)}
           </p>
-          <BasescanLink anchor={latest} label="View on Basescan" />
+          <BasescanLink txHash={latest.txHash} label="View on Basescan" />
           <p>32 bytes on-chain, zero patient data</p>
           {latest.gasUsed && (
             <p className="meta">
@@ -81,11 +82,33 @@ export function Sync({ anchors, pending, busy, error, trigger }: SyncProps) {
           <ul className="list">
             {earlier.map((a) => (
               <li key={a.seq}>
-                <BasescanLink anchor={a} label={`Up to #${a.seq} · ${formatDate(a.ts)}`} />
+                <BasescanLink txHash={a.txHash} label={`Up to #${a.seq} · ${formatDate(a.ts)}`} />
               </li>
             ))}
           </ul>
         </details>
+      )}
+
+      {mesh.available && (
+        <section className="card">
+          <h2>Nearby phones: {mesh.peers.length}</h2>
+          <p className="meta">Works with no internet. Phones pass on a signed fingerprint, never patient data.</p>
+          {mesh.problem && <ErrorNote message="Can't look for nearby phones. Turn on Wi-Fi and Bluetooth, and allow Local Network for Health Cheq in Settings." cause={mesh.problem} />}
+          {held.map(({ deviceId, message, anchored, txHash }) => (
+            <div key={deviceId}>
+              <p>
+                Saw {shortId(deviceId)} at record #{message.seq}
+              </p>
+              {anchored ? <BasescanLink txHash={txHash} label="Anchored for them: view on Basescan" /> : <p className="meta">Held until this phone has internet</p>}
+            </div>
+          ))}
+          {mesh.lastSent && (
+            <details>
+              <summary>Last sent ({new TextEncoder().encode(mesh.lastSent).length} bytes)</summary>
+              <p className="hash selectable">{mesh.lastSent}</p>
+            </details>
+          )}
+        </section>
       )}
 
       <section className="card">
@@ -105,7 +128,7 @@ export function Sync({ anchors, pending, busy, error, trigger }: SyncProps) {
       )}
 
       <div className="bottom-bar">
-        <button type="button" className="primary" disabled={busy || pending === 0} onClick={() => trigger(true)}>
+        <button type="button" className="primary" disabled={busy || (pending === 0 && held.every((h) => h.anchored))} onClick={() => trigger(true)}>
           {busy ? 'Anchoring…' : 'Anchor now'}
         </button>
       </div>

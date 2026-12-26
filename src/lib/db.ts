@@ -1,6 +1,7 @@
 import { Dexie, type Table } from 'dexie'
 import type { Hex } from 'viem'
 import type { Box } from './crypto.ts'
+import type { MeshMessage } from './mesh.ts'
 
 export type Rec = {
   seq: number
@@ -30,11 +31,15 @@ export type Anchor =
   // No txHash when the head turned out to be on-chain already.
   | (AnchorPoint & { status: 'anchored'; txHash?: Hex; gasUsed?: string; paid?: string })
 
+/** The newest message from another phone, kept until someone has internet to anchor it. */
+export type Held = { deviceId: string; message: MeshMessage; at: number; txHash?: Hex; anchored?: true }
+
 export const db = new Dexie('health-cheq') as Dexie & {
   records: Table<Rec, number>
   setup: Table<Setup, string>
   anchors: Table<Anchor, number>
+  held: Table<Held, string>
   tampered: Table<Rec, number> // the original row while the demo tamper is active
 }
 
-db.version(3).stores({ records: 'seq', setup: 'id', tampered: 'seq', anchors: 'seq' })
+db.version(4).stores({ records: 'seq', setup: 'id', tampered: 'seq', anchors: 'seq', held: 'deviceId' })

@@ -16,6 +16,7 @@ import { Sync } from './screens/Sync.tsx'
 import { Unlock } from './screens/Unlock.tsx'
 import { Verify } from './screens/Verify.tsx'
 import { useAutoLock } from './useAutoLock.ts'
+import { useMesh } from './useMesh.ts'
 import { useSync } from './useSync.ts'
 
 type Screen = { name: 'patients' | 'addPatient' | 'verify' | 'sync' } | { name: 'patient' | 'addVisit'; id: string }
@@ -59,6 +60,7 @@ export default function App() {
   }, [])
   useAutoLock(key !== undefined, lock)
   const sync = useSync(key !== undefined)
+  const mesh = useMesh(key !== undefined, sync.trigger)
 
   async function open(newKey: CryptoKey) {
     setReady(true)
@@ -110,6 +112,7 @@ export default function App() {
     // From here the record is saved: reload() reports its own errors, so they never look like a failed save.
     await reload()
     sync.trigger()
+    mesh.announce()
     setScreen({ name: 'patient', id: 'id' in payload ? payload.id : payload.patientId })
     setToast('Saved · encrypted · chained')
     // The record is already saved; a phone without haptics is fine.
@@ -123,6 +126,7 @@ export default function App() {
     } finally {
       await reload()
       sync.trigger()
+      mesh.announce()
     }
   }
 
@@ -152,7 +156,7 @@ export default function App() {
       ) : screen.name === 'verify' ? (
         <Verify onRecordsChanged={reload} />
       ) : screen.name === 'sync' ? (
-        <Sync {...sync} />
+        <Sync {...sync} mesh={mesh} />
       ) : (
         <Patients
           records={records}

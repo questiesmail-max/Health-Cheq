@@ -22,6 +22,13 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_hc-mesh._tcp</string>
+		<string>_hc-mesh._udp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Health Cheq passes a signed fingerprint of its records to phones nearby, so one of them can post it when it has internet. Patient data is never sent.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

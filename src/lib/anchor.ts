@@ -1,6 +1,6 @@
 import type { Hex } from 'viem'
 import type { Status } from './chain.ts'
-import { db, type Anchor, type Rec } from './db.ts'
+import { db, type Anchor, type Held, type Rec } from './db.ts'
 
 export type Receipt = { ok: boolean; gasUsed: string; paid: string }
 
@@ -18,9 +18,9 @@ export type Network = {
 type SentAnchor = Extract<Anchor, { status: 'sent' }>
 
 export async function syncStatus() {
-  const [last, anchors] = await Promise.all([db.records.orderBy('seq').last(), db.anchors.toArray()])
+  const [last, anchors, held] = await Promise.all([db.records.orderBy('seq').last(), db.anchors.toArray(), db.held.toArray()])
   const anchoredSeq = Math.max(-1, ...anchors.filter((a) => a.status === 'anchored').map((a) => a.seq))
-  return { anchors, anchoredSeq, pending: Math.max(0, (last?.seq ?? -1) - anchoredSeq) }
+  return { anchors, anchoredSeq, held, pending: Math.max(0, (last?.seq ?? -1) - anchoredSeq) }
 }
 
 async function settle(net: Network, { seq, head, txHash }: SentAnchor, receipt: Receipt) {
@@ -70,13 +70,55 @@ export async function anchorHead(net: Network) {
   await sendAndSettle(net, anchor)
 }
 
+const QUIET_MS = 3000
+const DEVICE_MS = 30_000
+const MAX_PER_SESSION = 10
+
+/** So a stranger nearby can't spend this phone's test ETH. */
+export const newRelayLimits = () => ({ count: 0, last: new Map<string, number>() })
+export type RelayLimits = ReturnType<typeof newRelayLimits>
+
+/** Anchors the heads held for other phones. Returns how long to wait before trying again, if anything still has to wait. */
+export async function anchorHeld(net: Network, limits: RelayLimits, now = Date.now()) {
+  const waiting = (await db.held.toArray()).filter((h) => !h.anchored)
+  const quiet = Math.max(0, ...waiting.map((h) => h.at)) + QUIET_MS - now
+  if (waiting.length > 0 && quiet > 0) return quiet
+  let next: number | undefined
+  for (const { deviceId, message } of waiting) {
+    const { head, seq } = message
+    // A newer message may have replaced this one in the meantime.
+    const update = (change: Partial<Held>) =>
+      db.transaction('rw', db.held, async () => {
+        const held = await db.held.get(deviceId)
+        if (held?.message.head === head) await db.held.put({ ...held, ...change })
+      })
+    if ((await net.anchoredAt(head)) === 0n) {
+      if (limits.count >= MAX_PER_SESSION) continue
+      const wait = (limits.last.get(deviceId) ?? -DEVICE_MS) + DEVICE_MS - now
+      if (wait > 0) {
+        next = Math.min(next ?? wait, wait)
+        continue
+      }
+      const { signed, txHash } = await net.sign(head, seq + 1)
+      limits.count++
+      limits.last.set(deviceId, now)
+      await update({ txHash })
+      await net.send(signed)
+      const receipt = await net.waitForReceipt(txHash)
+      if (!receipt.ok && (await net.anchoredAt(head)) === 0n) throw new Error('The contract refused the anchor')
+    }
+    await update({ anchored: true })
+  }
+  return next
+}
+
 const CHECK_MS = 2000
 const RETRY_MS = [5000, 15_000, 60_000]
 
 export type SyncState = { busy: boolean; error?: { offline: boolean; cause?: unknown } }
 
 /** Runs while the app is unlocked: checks for internet every 2 s while records are pending, one anchor at a time. */
-export function startSync(net: Network, onChange: (state: SyncState) => void) {
+export function startSync(net: Network, onChange: (state: SyncState) => void, limits = newRelayLimits()) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let running = false
   let again = false
@@ -95,11 +137,16 @@ export function startSync(net: Network, onChange: (state: SyncState) => void) {
     clearTimeout(timer)
     let next: number | undefined
     try {
-      if ((await syncStatus()).pending > 0) {
+      const { pending, held } = await syncStatus()
+      if (pending > 0 || held.some((h) => !h.anchored)) {
         next = CHECK_MS
         if (await net.isReachable()) {
-          onChange({ busy: true })
-          await anchorHead(net)
+          if (pending > 0) {
+            onChange({ busy: true })
+            await anchorHead(net)
+          }
+          const wait = await anchorHeld(net, limits)
+          if (pending === 0) next = wait
           onChange({ busy: false })
         } else if (asked) onChange({ busy: false, error: { offline: true } })
         asked = false

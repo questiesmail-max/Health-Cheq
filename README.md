@@ -8,6 +8,10 @@ An offline-first iPhone app for Thai village health volunteers making home visit
 
 Tap **Load demo data** on the empty Patients screen for five made-up patients. [DEMO.md](DEMO.md) has every tap of the 90-second demo.
 
+## Nearby phones
+
+With no internet, phones that are close to each other swap signed fingerprints of their records over Bluetooth and Wi-Fi, and the first one that gets internet anchors them all. Only the fingerprint is sent, never patient data. Both apps must be open. iPhone app only.
+
 ## Contract
 
 `HealthCheqAnchor` on Base Sepolia (a test network): [`0xc83AC3272482E2BCf2Ad15B819578C499F9Fb005`](https://sepolia.basescan.org/address/0xc83AC3272482E2BCf2Ad15B819578C499F9Fb005#code)

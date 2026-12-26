@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { anchorHead, checkAnchors, headsNotOnChain, startSync, syncStatus, type Network, type Receipt } from './anchor.ts'
+import { anchorHead, anchorHeld, checkAnchors, headsNotOnChain, newRelayLimits, startSync, syncStatus, type Network, type Receipt } from './anchor.ts'
 import { newGenesis, seal, verifyChain } from './chain.ts'
 import { newDeviceKey } from './crypto.ts'
-import type { Anchor, Rec } from './db.ts'
+import type { Anchor, Held, Rec } from './db.ts'
 
 // An in-memory stand-in for Dexie. Like the real table, a repeated seq throws.
-const store = vi.hoisted(() => ({ records: [] as Rec[], anchors: new Map<number, Anchor>() }))
+const store = vi.hoisted(() => ({ records: [] as Rec[], anchors: new Map<number, Anchor>(), held: new Map<string, Held>() }))
 vi.mock('./db.ts', () => ({
   db: {
+    transaction: (_mode: string, _table: unknown, work: () => Promise<void>) => work(),
     records: { orderBy: () => ({ last: async () => store.records.at(-1) }) },
     anchors: {
       toArray: async () => [...store.anchors.values()],
@@ -17,6 +18,11 @@ vi.mock('./db.ts', () => ({
       },
       put: async (a: Anchor) => void store.anchors.set(a.seq, a),
       delete: async (seq: number) => void store.anchors.delete(seq),
+    },
+    held: {
+      get: async (id: string) => store.held.get(id),
+      toArray: async () => [...store.held.values()],
+      put: async (h: Held) => void store.held.set(h.deviceId, h),
     },
   },
 }))
@@ -67,6 +73,7 @@ function fakeNetwork(overrides: Partial<Network> = {}) {
 beforeEach(async () => {
   store.records = await chainOf(4)
   store.anchors.clear()
+  store.held.clear()
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -254,4 +261,74 @@ test('verify: a node that lags behind gets a second look before anything turns r
   await vi.advanceTimersByTimeAsync(5000)
   expect(await result).toEqual(new Set())
   expect(await headsNotOnChain(fakeNetwork({ isReachable: async () => false }).net, anchorsOf(recs, 1))).toBeUndefined()
+})
+
+function hold(deviceId: string, at: number, head = `head-${deviceId}`) {
+  const message = { v: 1 as const, deviceId, pubKey: 'key', seq: 4, head, sig: 'sig', hops: 7 }
+  store.held.set(deviceId, { deviceId, message, at })
+}
+
+test('relay: waits 3 s after the last message, then anchors the held head with its own count', async () => {
+  const { net, sent } = fakeNetwork()
+  const limits = newRelayLimits()
+  hold('a', 10_000)
+  expect(await anchorHeld(net, limits, 11_000)).toBe(2000)
+  expect(sent).toEqual([])
+  expect(await anchorHeld(net, limits, 13_000)).toBeUndefined()
+  expect(sent).toEqual(['head-a|5|0'])
+  expect(store.held.get('a')).toMatchObject({ anchored: true, txHash: 'hash:head-a|5|0' })
+  await anchorHeld(net, limits, 99_000)
+  expect(sent).toHaveLength(1)
+})
+
+test('relay: a head that is already on-chain costs nothing', async () => {
+  const { net, sent, heads } = fakeNetwork()
+  heads.add('head-a')
+  hold('a', 0)
+  await anchorHeld(net, newRelayLimits(), 10_000)
+  expect(sent).toEqual([])
+  expect(store.held.get('a')!.anchored).toBe(true)
+})
+
+test('relay: one device waits 30 s between anchors, and its message is kept', async () => {
+  const { net, sent } = fakeNetwork()
+  const limits = newRelayLimits()
+  hold('a', 0)
+  await anchorHeld(net, limits, 10_000)
+  hold('a', 12_000, 'head-a2')
+  expect(await anchorHeld(net, limits, 20_000)).toBe(20_000)
+  expect(sent).toHaveLength(1)
+  expect(await anchorHeld(net, limits, 40_000)).toBeUndefined()
+  expect(sent).toHaveLength(2)
+})
+
+test('relay: strangers can use at most 10 anchors per app session', async () => {
+  const { net, sent } = fakeNetwork()
+  for (let i = 0; i < 12; i++) hold(`d${i}`, 0)
+  await anchorHeld(net, newRelayLimits(), 10_000)
+  expect(sent).toHaveLength(10)
+  expect([...store.held.values()].filter((h) => !h.anchored)).toHaveLength(2)
+})
+
+test('relay: a newer message that arrives during the anchor is not marked as anchored', async () => {
+  const chain = fakeNetwork()
+  const net = { ...chain.net, send: async (signed: string) => {
+    chain.mine(signed)
+    hold('a', 11_000, 'head-newer')
+  } }
+  hold('a', 0)
+  await anchorHeld(net, newRelayLimits(), 10_000)
+  expect(store.held.get('a')).toMatchObject({ message: { head: 'head-newer' } })
+  expect(store.held.get('a')!.anchored).toBeUndefined()
+})
+
+test('sync: our own records first, then the ones held for others', async () => {
+  vi.useFakeTimers()
+  const { net, sent } = fakeNetwork()
+  hold('a', 0)
+  const sync = startSync(net, () => {})
+  await vi.waitFor(() => expect(sent).toHaveLength(2))
+  expect(sent[0].startsWith(store.records.at(-1)!.hash)).toBe(true)
+  expect(sent[1].startsWith('head-a')).toBe(true)
+  sync.stop()
 })

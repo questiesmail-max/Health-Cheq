@@ -1,4 +1,4 @@
-import { encrypt, importPublicKey, sha256, sign, verify, type DeviceKey } from './crypto.ts'
+import { encrypt, importPublicKey, sha256, sign, verify, type Box, type DeviceKey } from './crypto.ts'
 import { db, type Rec } from './db.ts'
 
 type Draft = Omit<Rec, 'hash' | 'sig'>
@@ -20,8 +20,14 @@ export const newGenesis = (deviceId: string, { publicKey, privateKey }: DeviceKe
 
 let queue: Promise<unknown> = Promise.resolve()
 
+export const append = (key: CryptoKey, kind: 'patient' | 'visit' | 'correction', payload: unknown) =>
+  add(kind, () => encrypt(key, payload))
+
+/** A fingerprint seen from another phone. It is public, so it stays readable, like genesis. */
+export const appendWitness = (message: string) => add('witness', async () => ({ iv: '', ct: message }))
+
 /** The only way to add a record. Writes run one at a time, so two saves never get the same seq. */
-export function append(key: CryptoKey, kind: Rec['kind'], payload: unknown): Promise<void> {
+function add(kind: Rec['kind'], content: () => Promise<Box>): Promise<void> {
   const write = queue.then(async () => {
     const setup = await db.setup.get('setup')
     const last = await db.records.orderBy('seq').last()
@@ -33,7 +39,7 @@ export function append(key: CryptoKey, kind: Rec['kind'], payload: unknown): Pro
         deviceId: setup.deviceId,
         ts: Date.now(),
         kind,
-        ...(await encrypt(key, payload)),
+        ...(await content()),
         prevHash: last.hash,
       },
       setup.privateKey,

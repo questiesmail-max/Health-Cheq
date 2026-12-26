@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { startSync, syncStatus, type SyncState } from './lib/anchor.ts'
+import { newRelayLimits, startSync, syncStatus, type SyncState } from './lib/anchor.ts'
 import { network } from './lib/network.ts'
 
 type Status = Awaited<ReturnType<typeof syncStatus>>
 
 export type Sync = Status & SyncState & { trigger: (askedByUser?: boolean) => void }
 
+const relayLimits = newRelayLimits() // for as long as the app is open, across locks
+
 export function useSync(unlocked: boolean): Sync {
-  const [status, setStatus] = useState<Status>({ anchors: [], anchoredSeq: -1, pending: 0 })
+  const [status, setStatus] = useState<Status>({ anchors: [], anchoredSeq: -1, held: [], pending: 0 })
   const [state, setState] = useState<SyncState>({ busy: false })
   const running = useRef<ReturnType<typeof startSync>>(undefined)
 
@@ -22,7 +24,7 @@ export function useSync(unlocked: boolean): Sync {
     const sync = startSync(network, (next) => {
       setState(next)
       void refresh()
-    })
+    }, relayLimits)
     running.current = sync
     const onReturn = () => {
       if (!document.hidden) sync.trigger()
