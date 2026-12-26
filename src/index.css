@@ -342,9 +342,10 @@ dd {
   white-space: nowrap;
 }
 
-.badge svg {
-  width: 14px;
-  height: 14px;
+.icon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
   fill: none;
   stroke: currentcolor;
   stroke-width: 2;
@@ -504,17 +505,30 @@ summary {
   position: sticky;
   top: 0;
   z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
   height: var(--strip);
   padding: env(safe-area-inset-top) 16px 0;
   background: #e8f7ec;
   font-size: 0.9375rem;
   font-weight: 600;
-  line-height: 2rem;
-  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: background-color 200ms ease;
+}
+
+.strip .icon {
+  color: #248a3d;
 }
 
 .strip.offline {
   background: #fff4e5;
+}
+
+.strip.offline .icon {
+  color: var(--warning);
 }
 
 .toast {
