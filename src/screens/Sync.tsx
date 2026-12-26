@@ -46,7 +46,7 @@ export function Sync({ anchors, pending, held, busy, error, trigger, mesh }: Syn
   }, [done.length, error])
 
   return (
-    <main className="with-bottom-button">
+    <main>
       <Header title="Sync" />
       <section className="card" aria-live="polite">
         <h2>Pending: {pending}</h2>

@@ -5,15 +5,34 @@
   --error: #d70015;
   --warning: #c93400;
 
+  --success: #248a3d;
+
+  /* 1rem is the 17 px body size: 2rem is 34 px, then 20, 15 and 13. */
+  --headline: 1.1765rem;
+  --subhead: 0.8824rem;
+  --footnote: 0.7647rem;
+
   --strip: calc(2rem + env(safe-area-inset-top));
+  --tabs: calc(56px + env(safe-area-inset-bottom));
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
   color-scheme: light;
-  font: 1.0625rem/1.4 system-ui, sans-serif;
+  font: 17px/1.4 system-ui, sans-serif;
   color: #000;
   background: #f2f2f7;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
+}
+
+/* On an iPhone this follows Settings > Display & Brightness > Text Size. A Mac would shrink it to 13 px. */
+@supports (font: -apple-system-body) {
+  @media (pointer: coarse) {
+    :root {
+      font: -apple-system-body;
+      line-height: 1.4;
+    }
+  }
 }
 
 * {
@@ -25,6 +44,7 @@ p,
 h1,
 h2,
 h3,
+ol,
 ul,
 dl,
 dd {
@@ -41,12 +61,8 @@ main {
   padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
 }
 
-main.with-bottom-button {
-  padding-bottom: calc(154px + env(safe-area-inset-bottom));
-}
-
-main.with-demo-controls {
-  padding-bottom: calc(270px + env(safe-area-inset-bottom));
+main:has(~ .tabs) {
+  padding-bottom: calc(16px + var(--tabs));
 }
 
 form {
@@ -56,17 +72,17 @@ form {
 }
 
 h1 {
-  font-size: 2.125rem;
+  font-size: 2rem;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 h2 {
-  font-size: 1.25rem;
+  font-size: var(--headline);
 }
 
 h3 {
-  font-size: 1.0625rem;
+  font-size: 1rem;
 }
 
 /* Controls */
@@ -93,14 +109,16 @@ button,
   background: var(--accent);
   color: #fff;
   font-weight: 700;
+  transition: transform 160ms var(--ease-out);
 }
 
 .primary.danger {
   background: var(--error);
 }
 
-.primary:active {
-  opacity: 0.8;
+.primary:active:not(:disabled) {
+  opacity: 0.85;
+  transform: scale(0.98);
 }
 
 .primary:disabled {
@@ -110,6 +128,9 @@ button,
 
 .link {
   align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   min-height: 48px;
   padding: 0 8px 0 0;
   border: 0;
@@ -119,9 +140,10 @@ button,
 }
 
 .bottom-bar {
-  position: fixed;
-  inset: auto 0 calc(55px + env(safe-area-inset-bottom)); /* 1px under the tabs, so no gap shows */
-  padding: 16px 16px 9px;
+  position: sticky;
+  bottom: calc(var(--tabs) - 1px); /* 1px under the tabs, so no gap shows */
+  margin: auto -16px -16px;
+  padding: 12px 16px;
   background: #f2f2f7;
   border-top: 1px solid var(--separator);
 }
@@ -146,22 +168,43 @@ button,
   position: fixed;
   inset: auto 0 0;
   display: flex;
-  height: calc(56px + env(safe-area-inset-bottom));
+  height: var(--tabs);
   padding-bottom: env(safe-area-inset-bottom);
   background: #f2f2f7;
 }
 
+main:not(:has(.bottom-bar)) ~ .tabs {
+  border-top: 1px solid var(--separator);
+}
+
 .tabs button {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--secondary);
+  font-size: min(var(--footnote), 18px); /* the bar has a fixed height, like the system tab bar */
   font-weight: 600;
+  line-height: 1.2;
 }
 
+.tabs .icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* Black, because small blue text on this grey is only 3.6:1. */
 .tabs button[aria-current='page'] {
+  color: #000;
+}
+
+.tabs button[aria-current='page'] .icon {
   color: var(--accent);
-  box-shadow: inset 0 3px var(--accent);
 }
 
 /* Fields */
@@ -194,6 +237,7 @@ textarea {
   border: 1px solid var(--separator);
   border-radius: 12px;
   background: #fff;
+  font-size: max(1rem, 16px); /* iOS zooms the page into anything smaller */
   -webkit-appearance: none;
   appearance: none;
 }
@@ -242,7 +286,7 @@ input[aria-invalid='true'] {
 .hint,
 .field-error,
 .meta {
-  font-size: 0.9375rem;
+  font-size: var(--subhead);
 }
 
 .field-error {
@@ -263,7 +307,7 @@ input[aria-invalid='true'] {
 
 .error-note small {
   color: var(--secondary);
-  font-size: 0.8125rem;
+  font-size: var(--footnote);
   overflow-wrap: anywhere;
 }
 
@@ -289,7 +333,22 @@ input[aria-invalid='true'] {
 }
 
 .card.row {
+  position: relative;
   gap: 2px;
+  min-height: 52px;
+}
+
+button.card.row {
+  padding-right: 40px;
+}
+
+.card.row > .icon {
+  position: absolute;
+  top: calc(50% - 0.5em);
+  right: 12px;
+  width: 1em;
+  height: 1em;
+  color: #8e8e93;
 }
 
 button.card:active {
@@ -318,8 +377,19 @@ dd {
 }
 
 .flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   color: var(--warning);
   font-weight: 700;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.flag .icon {
+  width: 1em;
+  height: 1em;
+  stroke-width: 3;
 }
 
 .note {
@@ -327,10 +397,16 @@ dd {
   overflow-wrap: anywhere;
 }
 
-/* Sync */
+/* Proof */
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
 
 .badge {
-  align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -338,7 +414,8 @@ dd {
   border-radius: 999px;
   background: #e5e5ea;
   color: #3a3a3c;
-  font-size: 0.8125rem;
+  font-size: var(--footnote);
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -353,9 +430,37 @@ dd {
   stroke-linejoin: round;
 }
 
-a.link {
-  display: flex;
-  align-items: center;
+@media (prefers-reduced-motion: no-preference) {
+  /* A new record settles into the list, then its proofs lock on one after another. */
+  .locking {
+    animation: settle 240ms var(--ease-out);
+  }
+
+  .locking .badge {
+    animation: lock 200ms var(--ease-out) 200ms backwards;
+  }
+
+  .locking .badge:nth-child(2) {
+    animation-delay: 320ms;
+  }
+
+  .locking .badge:nth-child(3) {
+    animation-delay: 440ms;
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes lock {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
 }
 
 /* Verify */
@@ -372,14 +477,14 @@ a.link {
   padding: 10px;
   border: 0;
   background: none;
+  color: #8e8e93;
 }
 
-.logo path {
-  fill: none;
-  stroke: #8e8e93;
+.logo .icon {
+  display: block;
+  width: 28px;
+  height: 28px;
   stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 progress {
@@ -397,55 +502,98 @@ progress {
   position: sticky;
   top: var(--strip);
   z-index: 1;
-  background: var(--error);
-  color: #fff;
+  background: #ffebea;
+  color: var(--error);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 12%);
 }
 
 .alert .link {
-  color: #fff;
+  color: inherit;
   text-align: left;
   text-decoration: underline;
 }
 
+.alert strong,
+.headline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--headline);
+  font-weight: 700;
+}
+
 .all-intact {
   background: #e8f7ec;
-  font-weight: 600;
+}
+
+.all-intact .icon {
+  color: var(--success);
 }
 
 .timeline {
-  padding: 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: #fff;
   list-style: none;
 }
 
-.timeline li {
+.timeline > li {
   position: relative;
-  padding: 0 0 20px 40px;
+  padding: 0 0 16px 40px;
 }
 
-.timeline li:not(:last-child)::before {
+.timeline > li:last-child {
+  padding-bottom: 0;
+}
+
+/* The chain: solid green while every link holds, dashed from the first break on. */
+.timeline > li:not(:last-child)::before {
   content: '';
   position: absolute;
   left: 13px;
   top: 28px;
   bottom: 0;
-  width: 2px;
-  background: var(--separator);
+  border-left: 2px dashed var(--separator);
+}
+
+.timeline > .intact:not(:last-child)::before {
+  border-left: 2px solid #34c759;
 }
 
 .mark {
   position: absolute;
   left: 0;
+  display: grid;
+  place-items: center;
   width: 28px;
   height: 28px;
   border-radius: 50%;
   color: #fff;
-  font-weight: 700;
-  line-height: 28px;
-  text-align: center;
+}
+
+.mark .icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+
+.record {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.record-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  min-height: 28px;
+  align-items: center;
 }
 
 .intact .mark {
-  background: #248a3d;
+  background: var(--success);
 }
 
 .broken .mark {
@@ -457,7 +605,7 @@ progress {
 }
 
 .intact .result {
-  color: #248a3d;
+  color: var(--success);
 }
 
 .broken .result {
@@ -473,7 +621,7 @@ progress {
 }
 
 .broken .record {
-  margin: -8px 0 0 -8px;
+  margin: -8px -8px 0;
   padding: 8px;
   border-radius: 12px;
   background: #ffebea;
@@ -481,7 +629,7 @@ progress {
 
 .hash {
   color: var(--secondary);
-  font: 0.8125rem/1.5 ui-monospace, monospace;
+  font: var(--footnote)/1.5 ui-monospace, monospace;
   overflow-wrap: anywhere;
 }
 
@@ -512,7 +660,7 @@ summary {
   height: var(--strip);
   padding: env(safe-area-inset-top) 16px 0;
   background: #e8f7ec;
-  font-size: 0.9375rem;
+  font-size: var(--subhead);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -520,7 +668,7 @@ summary {
 }
 
 .strip .icon {
-  color: #248a3d;
+  color: var(--success);
 }
 
 .strip.offline {
@@ -534,7 +682,7 @@ summary {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(150px + env(safe-area-inset-bottom));
+  bottom: calc(1.4rem + 60px + var(--tabs));
   transform: translateX(-50%);
   padding: 12px 18px;
   border-radius: 24px;
@@ -545,8 +693,17 @@ summary {
   pointer-events: none;
 }
 
+.toast:not(.hidden) {
+  transition: opacity 200ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
 .toast.hidden {
   visibility: hidden;
+  opacity: 0;
 }
 
 .spinner {

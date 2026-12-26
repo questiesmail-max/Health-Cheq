@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { ErrorNote, Header, Input } from '../components.tsx'
 import type { Patient, PatientView } from '../lib/patients.ts'
 
-type Props = { patients: PatientView[]; onBack: () => void; onSave: (patient: Patient) => Promise<void> }
+type Props = { patients: PatientView[]; onSave: (patient: Patient) => Promise<void> }
 
 const SEXES: Patient['sex'][] = ['Female', 'Male', 'Other']
 
-export function AddPatient({ patients, onBack, onSave }: Props) {
+export function AddPatient({ patients, onSave }: Props) {
   const [fullName, setFullName] = useState('')
   const [birthYear, setBirthYear] = useState('')
   const [sex, setSex] = useState<Patient['sex']>()
@@ -51,7 +51,7 @@ export function AddPatient({ patients, onBack, onSave }: Props) {
 
   return (
     <main>
-      <Header title="Add patient" onBack={onBack} />
+      <Header title="Add patient" />
       <form
         noValidate
         onSubmit={(e) => {

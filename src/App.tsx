@@ -1,6 +1,6 @@
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { useCallback, useEffect, useState } from 'react'
-import { ErrorNote, StatusStrip } from './components.tsx'
+import { ErrorNote, Icon, StatusStrip } from './components.tsx'
 import { append } from './lib/chain.ts'
 import { db } from './lib/db.ts'
 import { demoRecords } from './lib/demo.ts'
@@ -19,10 +19,11 @@ import { useAutoLock } from './useAutoLock.ts'
 import { useMesh } from './useMesh.ts'
 import { useSync } from './useSync.ts'
 
-type Screen = { name: 'patients' | 'addPatient' | 'verify' | 'sync' } | { name: 'patient' | 'addVisit'; id: string }
+type Screen = { name: 'patients' | 'add' | 'verify' | 'sync' } | { name: 'patient' | 'addVisit'; id: string }
 
 const TABS = [
   ['patients', 'Patients'],
+  ['add', 'Add'],
   ['verify', 'Verify'],
   ['sync', 'Sync'],
 ] as const
@@ -132,18 +133,19 @@ export default function App() {
 
   const patient = 'id' in screen ? records.patients.find((p) => p.id === screen.id) : undefined
   const home = () => setScreen(HOME)
-  const tab = screen.name === 'verify' || screen.name === 'sync' ? screen.name : 'patients'
+  const tab = screen.name === 'patient' ? 'patients' : screen.name
 
   return (
     <>
       {strip}
-      {screen.name === 'addPatient' ? (
-        <AddPatient patients={records.patients} onBack={home} onSave={(p) => save('patient', p)} />
+      {screen.name === 'add' ? (
+        <AddPatient patients={records.patients} onSave={(p) => save('patient', p)} />
       ) : screen.name === 'patient' && patient ? (
         <PatientDetail
           patient={patient}
           unreadableVisits={records.unreadable.filter((rec) => rec.kind === 'visit').length}
           anchoredSeq={sync.anchoredSeq}
+          justSaved={toast !== ''}
           onBack={home}
           onAddVisit={() => setScreen({ name: 'addVisit', id: patient.id })}
         />
@@ -161,14 +163,14 @@ export default function App() {
         <Patients
           records={records}
           onOpen={(id) => setScreen({ name: 'patient', id })}
-          onAdd={() => setScreen({ name: 'addPatient' })}
           onLoadDemo={loadDemo}
         />
       )}
-      {screen.name !== 'addPatient' && screen.name !== 'addVisit' && (
+      {screen.name !== 'addVisit' && (
         <nav className="tabs">
           {TABS.map(([name, label]) => (
             <button key={name} type="button" aria-current={tab === name ? 'page' : undefined} onClick={() => setScreen({ name })}>
+              <Icon name={name} />
               {label}
             </button>
           ))}

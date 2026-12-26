@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AnchorBadge, ErrorNote } from '../components.tsx'
+import { ErrorNote, Icon, ProofBadges } from '../components.tsx'
 import { formatDate, shortId } from '../format.ts'
 import { checkAnchors, headsNotOnChain, syncStatus } from '../lib/anchor.ts'
 import { verifyChain, type Status } from '../lib/chain.ts'
@@ -28,7 +28,7 @@ const RESULT: Record<Status, string> = {
 }
 
 const look = (status: Status) => (status === 'intact' || status === 'unverified' ? status : 'broken')
-const MARK = { intact: '✓', broken: '✕', unverified: '!' }
+const MARK = { intact: 'check', broken: 'cross', unverified: 'bang' } as const
 const START = { done: 0, total: 1 }
 const short = (hash: string) => `${hash.slice(0, 6)}…${hash.slice(-4)}`
 
@@ -130,13 +130,11 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
   }
 
   return (
-    <main className={panelOpen ? 'with-bottom-button with-demo-controls' : 'with-bottom-button'}>
+    <main>
       <header className="title-row">
         <h1>Chain Inspector</h1>
         <button type="button" className="logo" aria-label="Health Cheq" onClick={tapLogo}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 13 L10 18 L19 7" />
-          </svg>
+          <Icon name="check" />
         </button>
       </header>
 
@@ -145,7 +143,9 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
 
       {result && (breakAt >= 0 || missing !== undefined) && (
         <div role="alert" className="alert">
-          <strong>Integrity alert</strong>
+          <strong>
+            <Icon name="notice" /> Integrity alert
+          </strong>
           <button type="button" className="link" onClick={showBreak}>
             Record #{missing ?? result.recs[breakAt].seq}: {RESULT[missing === undefined ? result.statuses[breakAt] : 'anchor']}
           </button>
@@ -154,7 +154,9 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
       {result && result.recs.length === 0 && <ErrorNote message="No records found. Even a new phone should have one." />}
       {intact && result.recs.length > 0 && (
         <div role="status" className="all-intact">
-          <p>All {result.recs.length} records intact</p>
+          <p className="headline">
+            <Icon name="seal" /> All {result.recs.length} records intact
+          </p>
           {result.anchorCount > 0 && (
             <p className="meta">
               {result.anchorCount} {result.anchorCount === 1 ? 'anchor' : 'anchors'} {ON_CHAIN[result.onChain]}
@@ -170,17 +172,19 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
             return (
               <li key={rec.seq} className={look(status)} ref={i === breakAt ? breakRow : undefined}>
                 <span className="mark" aria-hidden="true">
-                  {MARK[look(status)]}
+                  <Icon name={MARK[look(status)]} />
                 </span>
                 <div className="record">
-                  <strong>
-                    #{rec.seq} {KIND[rec.kind]}
-                  </strong>
-                  <p className="result">{RESULT[status]}</p>
+                  <div className="record-head">
+                    <strong>
+                      #{rec.seq} {KIND[rec.kind]}
+                    </strong>
+                    <span className="result">{RESULT[status]}</span>
+                  </div>
+                  <p className="meta">{formatDate(rec.ts)}</p>
                   {result.witnesses.has(rec.seq) && <p>{result.witnesses.get(rec.seq)}</p>}
                   {status === 'anchor' && <p>This record, or one before it, was replaced after it was anchored.</p>}
-                  {status === 'intact' && <AnchorBadge anchored={rec.seq <= result.anchoredSeq} />}
-                  <p className="meta">{formatDate(rec.ts)}</p>
+                  {status === 'intact' && <ProofBadges encrypted={rec.iv !== ''} anchored={rec.seq <= result.anchoredSeq} />}
                   <p className="hash">
                     {short(rec.prevHash)} → {short(rec.hash)}
                   </p>
@@ -204,7 +208,7 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
           {missing !== undefined && (
             <li className="broken" ref={breakRow}>
               <span className="mark" aria-hidden="true">
-                {MARK.broken}
+                <Icon name={MARK.broken} />
               </span>
               <div className="record">
                 <strong>#{missing}</strong>

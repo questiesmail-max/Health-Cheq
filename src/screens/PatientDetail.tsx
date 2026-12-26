@@ -1,22 +1,22 @@
-import { AnchorBadge, Header } from '../components.tsx'
+import { Flag, Header, ProofBadges } from '../components.tsx'
 import { formatDate } from '../format.ts'
 import type { PatientView, VisitView } from '../lib/patients.ts'
 import { FIELDS, vitalFlags, type Vitals } from '../lib/vitals.ts'
 
-type Props = { patient: PatientView; unreadableVisits: number; anchoredSeq: number; onBack: () => void; onAddVisit: () => void }
+type Props = { patient: PatientView; unreadableVisits: number; anchoredSeq: number; justSaved: boolean; onBack: () => void; onAddVisit: () => void }
 
 const OPTIONAL = ['pulse', 'tempC', 'spo2', 'glucose'] satisfies (keyof Vitals)[]
 
-function VisitCard({ visit, anchored }: { visit: VisitView; anchored: boolean }) {
+function VisitCard({ visit, anchored, locking }: { visit: VisitView; anchored: boolean; locking: boolean }) {
   const flags = vitalFlags(visit)
   return (
-    <li className="card">
+    <li className={locking ? 'card locking' : 'card'}>
       <h3>{formatDate(visit.ts)}</h3>
       <dl>
         <div>
           <dt>Blood pressure</dt>
           <dd>
-            {visit.bpSys}/{visit.bpDia} mmHg {flags.bp && <span className="flag">{flags.bp}</span>}
+            {visit.bpSys}/{visit.bpDia} mmHg <Flag flag={flags.bp} />
           </dd>
         </div>
         {OPTIONAL.map(
@@ -25,22 +25,22 @@ function VisitCard({ visit, anchored }: { visit: VisitView; anchored: boolean })
               <div key={name}>
                 <dt>{FIELDS[name].label}</dt>
                 <dd>
-                  {visit[name]} {FIELDS[name].unit} {flags[name] && <span className="flag">{flags[name]}</span>}
+                  {visit[name]} {FIELDS[name].unit} <Flag flag={flags[name]} />
                 </dd>
               </div>
             ),
         )}
       </dl>
       {visit.note && <p className="note">{visit.note}</p>}
-      <AnchorBadge anchored={anchored} />
+      <ProofBadges anchored={anchored} />
     </li>
   )
 }
 
-export function PatientDetail({ patient, unreadableVisits, anchoredSeq, onBack, onAddVisit }: Props) {
+export function PatientDetail({ patient, unreadableVisits, anchoredSeq, justSaved, onBack, onAddVisit }: Props) {
   const { fullName, info, visits } = patient
   return (
-    <main className="with-bottom-button">
+    <main>
       <Header title={fullName} onBack={onBack} />
       {info && (
         <p className="meta">
@@ -56,8 +56,8 @@ export function PatientDetail({ patient, unreadableVisits, anchoredSeq, onBack, 
       )}
       {visits.length === 0 && unreadableVisits === 0 && <p className="empty">No visits yet.</p>}
       <ul className="list">
-        {visits.map((visit) => (
-          <VisitCard key={visit.seq} visit={visit} anchored={visit.seq <= anchoredSeq} />
+        {visits.map((visit, i) => (
+          <VisitCard key={visit.seq} visit={visit} anchored={visit.seq <= anchoredSeq} locking={justSaved && i === 0} />
         ))}
       </ul>
       {visits.length > 0 && <p className="meta">Labels like High mark values to check. They are not advice.</p>}
