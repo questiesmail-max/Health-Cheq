@@ -47,7 +47,8 @@ export async function readRecords(key: CryptoKey, all: Rec[]) {
     } else if (rec.kind === 'correction') {
       const { refSeq, reason, ...visit } = payloads[i] as Correction
       const before = visits.get(refSeq)
-      visits.set(refSeq, { ...visit, seq: refSeq, ts: before?.ts ?? rec.ts, lastSeq: rec.seq, correction: { reason, ts: rec.ts, before } })
+      const visitTime = all.find((r) => r.seq === refSeq)?.ts ?? rec.ts // still there when the visit itself can't be read
+      visits.set(refSeq, { ...visit, seq: refSeq, ts: visitTime, lastSeq: rec.seq, correction: { reason, ts: rec.ts, before } })
     } else visits.set(rec.seq, { ...(payloads[i] as Visit), seq: rec.seq, ts: rec.ts, lastSeq: rec.seq })
   })
 

@@ -74,3 +74,10 @@ test('a changed correction is reported and the visit still shows; a changed visi
   expect(patients[0].visits.map((v) => [v.seq, v.bpSys])).toEqual([[2, 160], [1, 120]])
   expect(unreadable.map((r) => r.seq)).toEqual([2, 3])
 })
+
+test('a corrected visit keeps its own date when the original can no longer be read', async () => {
+  const recs = await Promise.all([rec(0, 'patient', patient('a')), rec(1, 'visit', visit('a')), rec(9, 'correction', correction(1, 'Typo', visit('a')))])
+  recs[1].ct = 'AAAA' + recs[1].ct.slice(4)
+  const { patients } = await readRecords(key, recs)
+  expect(patients[0].visits[0].ts).toBe(1000)
+})

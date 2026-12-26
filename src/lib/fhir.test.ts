@@ -19,13 +19,13 @@ const patient = (id: string, birthYear = 1950) => ({ id, fullName: 'Test Person'
 const visit = (extra: object = {}, patientId = ANA) => ({ patientId, bpSys: 152, bpDia: 92, pulse: 80, ...extra })
 
 const chain = {
-  deviceId: DEVICE, publicKey: 'c3BraQ==', head: 'f'.repeat(64), count: 3, anchorTx: 'not anchored yet',
+  deviceId: DEVICE, publicKey: 'c3BraQ==', head: 'f'.repeat(64), count: 3, anchorTx: 'not anchored yet', anchoredCount: 0,
   chainId: 84532, contract: '0xc83AC3272482E2BCf2Ad15B819578C499F9Fb005',
 }
 
-async function bundleOf(recs: Rec[]) {
+async function bundleOf(recs: Rec[], warning?: string) {
   const { patients, unreadable } = await readRecords(key, recs)
-  const bundle = toFhirBundle({ patients, hashes: new Map(recs.map((r) => [r.seq, r.hash])), chain, exportedAt: AT })
+  const bundle = toFhirBundle({ patients, hashes: new Map(recs.map((r) => [r.seq, r.hash])), chain, exportedAt: AT, warning })
   const all = bundle.entry!.map((e) => e.resource!)
   const of = <T extends FhirResource>(type: T['resourceType']) => all.filter((r): r is T => r.resourceType === type)
   const part = (name: string) => of<Observation>('Observation').find((o) => o.id!.endsWith(`-${name}`))
@@ -139,7 +139,7 @@ test('every id is valid and unique, every reference resolves, and every record l
   expect(provenance).toMatchObject({ recorded: new Date(AT).toISOString(), agent: [{ who: { display: DEVICE } }] })
   expect(Object.fromEntries(provenance.extension!.map((e) => [e.url, e.valueString]))).toEqual({
     'urn:health-cheq:chain-head': chain.head, 'urn:health-cheq:chain-count': '3', 'urn:health-cheq:device-public-key': chain.publicKey,
-    'urn:health-cheq:anchor-tx': 'not anchored yet', 'urn:health-cheq:chain-id': '84532', 'urn:health-cheq:contract-address': chain.contract,
+    'urn:health-cheq:anchor-tx': 'not anchored yet', 'urn:health-cheq:anchored-count': '0', 'urn:health-cheq:chain-id': '84532', 'urn:health-cheq:contract-address': chain.contract,
   })
 })
 
@@ -149,6 +149,11 @@ test('a record that cannot be read is left out and counted; the rest still expor
   const { of, unreadable } = await bundleOf(recs)
   expect(unreadable).toHaveLength(1)
   expect(of<Encounter>('Encounter').map((e) => e.id)).toEqual([`v-${DEVICE}-3`])
+})
+
+test('the file itself warns when a value in it may be out of date', async () => {
+  const { of } = await bundleOf([await rec(1, 'patient', patient(ANA))], 'May be old.')
+  expect(of<Provenance>('Provenance')[0].extension).toContainEqual({ url: 'urn:health-cheq:warning', valueString: 'May be old.' })
 })
 
 test('visits of an unreadable patient are left out, so no reference points nowhere', async () => {

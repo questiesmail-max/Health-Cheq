@@ -66,6 +66,7 @@ export default function App() {
     setKey(undefined)
     setRecords(undefined)
     setScreen(HOME)
+    void deleteExports()
   }, [])
   useAutoLock(key !== undefined, lock)
   const sync = useSync(key !== undefined)

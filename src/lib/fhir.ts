@@ -2,9 +2,9 @@ import type { Bundle, CodeableConcept, FhirResource, Observation, Patient } from
 import type { PatientView, VisitView } from './patients.ts'
 
 /** What the Provenance says about the hash chain. It links the file to the chain; it does not sign the file. */
-export type ChainInfo = { deviceId: string; publicKey: string; head: string; count: number; anchorTx: string; chainId: number; contract: string }
+export type ChainInfo = { deviceId: string; publicKey: string; head: string; count: number; anchorTx: string; anchoredCount: number; chainId: number; contract: string }
 
-type Input = { patients: PatientView[]; hashes: Map<number, string>; chain: ChainInfo; exportedAt: number }
+type Input = { patients: PatientView[]; hashes: Map<number, string>; chain: ChainInfo; exportedAt: number; warning?: string }
 
 // References inside a Bundle resolve against each entry's address. There is no server, so it uses a domain that can never exist.
 const BASE = 'https://health-cheq.invalid/fhir'
@@ -82,7 +82,7 @@ function correctionReason(visit: VisitView, read: Part['read']): string | undefi
 }
 
 /** A FHIR R4 (4.0.1) Bundle of already-decrypted records. Pure: no crypto, no network, no database. */
-export function toFhirBundle({ patients, hashes, chain, exportedAt }: Input): Bundle {
+export function toFhirBundle({ patients, hashes, chain, exportedAt, warning }: Input): Bundle {
   const link = (seq: number) => ({
     meta: { source: `urn:health-cheq:${chain.deviceId}#${seq}` },
     identifier: [{ system: 'urn:health-cheq:record-hash', value: hashes.get(seq) }],
@@ -152,8 +152,10 @@ export function toFhirBundle({ patients, hashes, chain, exportedAt }: Input): Bu
     'chain-count': chain.count,
     'device-public-key': chain.publicKey,
     'anchor-tx': chain.anchorTx,
+    'anchored-count': chain.anchoredCount, // that transaction covers this many records, often fewer than chain-count
     'chain-id': chain.chainId,
     'contract-address': chain.contract,
+    ...(warning && { warning }),
   }
   const provenance: FhirResource = {
     resourceType: 'Provenance',
