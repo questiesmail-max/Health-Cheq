@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ErrorNote, Header, Input } from '../components.tsx'
+import { focusFirstError } from '../focusFirstError.ts'
 import type { Patient, PatientView } from '../lib/patients.ts'
 
 type Props = { patients: PatientView[]; onSave: (patient: Patient) => Promise<void> }
@@ -36,7 +37,7 @@ export function AddPatient({ patients, onSave }: Props) {
 
   async function submit() {
     setTried(true)
-    if (Object.values(errors).some(Boolean) || !sex) return
+    if (Object.values(errors).some(Boolean) || !sex) return focusFirstError()
     const exists = patients.some((p) => p.info?.birthYear === year && p.fullName.toLowerCase() === name.toLowerCase())
     if (exists && !duplicate) return setDuplicate(true)
     setBusy(true)
@@ -84,7 +85,7 @@ export function AddPatient({ patients, onSave }: Props) {
           error={show(errors.birthYear)}
           hint="Western year, like 1952"
         />
-        <fieldset className="field">
+        <fieldset className="field" aria-describedby={show(errors.sex) && 'sex-note'}>
           <legend>Sex</legend>
           <div className="choices">
             {SEXES.map((option) => (
@@ -94,7 +95,7 @@ export function AddPatient({ patients, onSave }: Props) {
               </label>
             ))}
           </div>
-          {show(errors.sex) && <p className="field-error">{errors.sex}</p>}
+          {show(errors.sex) && <p id="sex-note" className="field-error">{errors.sex}</p>}
         </fieldset>
         <Input
           id="village"
@@ -112,10 +113,16 @@ export function AddPatient({ patients, onSave }: Props) {
         </datalist>
         <div className="field">
           <label className="choice">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={consent}
+              aria-invalid={!!show(errors.consent)}
+              aria-describedby={show(errors.consent) && 'consent-note'}
+              onChange={(e) => setConsent(e.target.checked)}
+            />
             Patient consented to keeping this record
           </label>
-          {show(errors.consent) && <p className="field-error">{errors.consent}</p>}
+          {show(errors.consent) && <p id="consent-note" className="field-error">{errors.consent}</p>}
         </div>
         {duplicate && (
           <p role="alert" className="warning">

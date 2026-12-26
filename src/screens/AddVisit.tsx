@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ErrorNote, Header, Input } from '../components.tsx'
+import { focusFirstError } from '../focusFirstError.ts'
 import type { PatientView, Visit } from '../lib/patients.ts'
 import { checkVitals, FIELDS, VITAL_NAMES, type VitalInputs, type Vitals } from '../lib/vitals.ts'
 
@@ -17,7 +18,7 @@ export function AddVisit({ patient, onBack, onSave }: Props) {
 
   async function submit() {
     setTried(true)
-    if (Object.keys(errors).length > 0) return
+    if (Object.keys(errors).length > 0) return focusFirstError()
     setBusy(true)
     setFailure(undefined)
     try {

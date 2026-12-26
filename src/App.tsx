@@ -46,6 +46,11 @@ export default function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0)
+    // Moves VoiceOver to the new screen's title; without this it stays on a button that is gone.
+    const title = document.querySelector('h1')
+    if (!title) return
+    title.tabIndex = -1
+    title.focus({ preventScroll: true })
   }, [screen])
 
   useEffect(() => {
@@ -167,7 +172,7 @@ export default function App() {
         />
       )}
       {screen.name !== 'addVisit' && (
-        <nav className="tabs">
+        <nav className="tabs" aria-label="Main">
           {TABS.map(([name, label]) => (
             <button key={name} type="button" aria-current={tab === name ? 'page' : undefined} onClick={() => setScreen({ name })}>
               <Icon name={name} />
