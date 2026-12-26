@@ -1,13 +1,13 @@
-import { Header } from '../components.tsx'
+import { AnchorBadge, Header } from '../components.tsx'
 import { formatDate } from '../format.ts'
 import type { PatientView, VisitView } from '../lib/patients.ts'
 import { FIELDS, vitalFlags, type Vitals } from '../lib/vitals.ts'
 
-type Props = { patient: PatientView; unreadableVisits: number; onBack: () => void; onAddVisit: () => void }
+type Props = { patient: PatientView; unreadableVisits: number; anchoredSeq: number; onBack: () => void; onAddVisit: () => void }
 
 const OPTIONAL = ['pulse', 'tempC', 'spo2', 'glucose'] satisfies (keyof Vitals)[]
 
-function VisitCard({ visit }: { visit: VisitView }) {
+function VisitCard({ visit, anchored }: { visit: VisitView; anchored: boolean }) {
   const flags = vitalFlags(visit)
   return (
     <li className="card">
@@ -32,11 +32,13 @@ function VisitCard({ visit }: { visit: VisitView }) {
         )}
       </dl>
       {visit.note && <p className="note">{visit.note}</p>}
+      <AnchorBadge anchored={anchored} />
     </li>
   )
 }
 
-export function PatientDetail({ patient: { fullName, info, visits }, unreadableVisits, onBack, onAddVisit }: Props) {
+export function PatientDetail({ patient, unreadableVisits, anchoredSeq, onBack, onAddVisit }: Props) {
+  const { fullName, info, visits } = patient
   return (
     <main className="with-bottom-button">
       <Header title={fullName} onBack={onBack} />
@@ -55,7 +57,7 @@ export function PatientDetail({ patient: { fullName, info, visits }, unreadableV
       {visits.length === 0 && unreadableVisits === 0 && <p className="empty">No visits yet.</p>}
       <ul className="list">
         {visits.map((visit) => (
-          <VisitCard key={visit.seq} visit={visit} />
+          <VisitCard key={visit.seq} visit={visit} anchored={visit.seq <= anchoredSeq} />
         ))}
       </ul>
       {visits.length > 0 && <p className="meta">Labels like High mark values to check. They are not advice.</p>}

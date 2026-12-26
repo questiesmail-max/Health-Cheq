@@ -3,9 +3,12 @@ import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig(({ command, mode }) => {
-  // Without a URL viem silently falls back to the slow public RPC.
-  if (command === 'build' && !loadEnv(mode, process.cwd()).VITE_ALCHEMY_URL) {
-    throw new Error('VITE_ALCHEMY_URL is empty. Copy .env.example to .env.local and fill it in.')
+  // Without a URL viem silently falls back to the slow public RPC; without an address nothing can be anchored.
+  if (command === 'build') {
+    const env = loadEnv(mode, process.cwd())
+    for (const name of ['VITE_ALCHEMY_URL', 'VITE_CONTRACT_ADDRESS']) {
+      if (!env[name]) throw new Error(`${name} is empty. Copy .env.example to .env.local and fill it in.`)
+    }
   }
 
   return {

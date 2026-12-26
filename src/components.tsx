@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes, ReactNode } from 'react'
+import { BaseError } from 'viem'
 import { useOnline } from './useOnline.ts'
 
 export function OnlineBadge() {
@@ -7,6 +8,20 @@ export function OnlineBadge() {
     <p role="status" className={online ? 'status online' : 'status offline'}>
       {online ? 'Online' : 'Offline'}
     </p>
+  )
+}
+
+const SEAL = 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z M9 12l2 2 4-4'
+const CLOCK = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2'
+
+export function AnchorBadge({ anchored }: { anchored: boolean }) {
+  return (
+    <span className="badge">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d={anchored ? SEAL : CLOCK} />
+      </svg>
+      {anchored ? 'Anchored' : 'Pending'}
+    </span>
   )
 }
 
@@ -23,11 +38,18 @@ export function Header({ title, onBack }: { title: string; onBack?: () => void }
   )
 }
 
+function describe(cause: unknown) {
+  if (!(cause instanceof Error)) return String(cause)
+  // viem puts the whole request in `message`, including the RPC URL and its key.
+  if (cause instanceof BaseError) return [cause.shortMessage, cause.details].filter(Boolean).join(' ')
+  return `${cause.name}: ${cause.message}`
+}
+
 export function ErrorNote({ message, cause }: { message: string; cause?: unknown }) {
   return (
     <div role="alert" className="error-note">
       <p>{message}</p>
-      {cause !== undefined && <small>{cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause)}</small>}
+      {cause !== undefined && <small>{describe(cause)}</small>}
     </div>
   )
 }

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ErrorNote } from '../components.tsx'
+import { AnchorBadge, ErrorNote } from '../components.tsx'
 import { formatDate } from '../format.ts'
+import { checkAnchors, headsNotOnChain, syncStatus } from '../lib/anchor.ts'
 import { verifyChain, type Status } from '../lib/chain.ts'
 import { db, type Rec } from '../lib/db.ts'
+import { network } from '../lib/network.ts'
 import { isTampered, tamper, undoTamper } from '../lib/tamper.ts'
 
 const KIND: Record<Rec['kind'], string> = {
@@ -18,6 +20,7 @@ const RESULT: Record<Status, string> = {
   content: 'Content changed',
   signature: 'Signature invalid',
   order: 'Record missing or out of order',
+  anchor: "Doesn't match the anchor",
   unverified: 'Unverified (chain broken above)',
 }
 
@@ -26,27 +29,56 @@ const MARK = { intact: '✓', broken: '✕', unverified: '!' }
 const START = { done: 0, total: 1 }
 const short = (hash: string) => `${hash.slice(0, 6)}…${hash.slice(-4)}`
 
-async function checkAll(onProgress: (progress: { done: number; total: number }) => void) {
-  const recs = await db.records.toArray()
-  return { recs, statuses: await verifyChain(recs, (done) => onProgress({ done, total: recs.length })) }
+type Result = {
+  recs: Rec[]
+  statuses: Status[]
+  missing?: number // an anchored record that is no longer on this phone
+  anchorCount: number
+  anchoredSeq: number
+  onChain: 'checking' | 'confirmed' | 'unreachable'
+}
+
+async function checkAll(onProgress: (progress: { done: number; total: number }) => void, onResult: (result: Result) => void) {
+  const [recs, { anchors, anchoredSeq }] = await Promise.all([db.records.toArray(), syncStatus()])
+  const statuses = await verifyChain(recs, (done) => onProgress({ done, total: recs.length }))
+  const local = { recs, anchorCount: anchors.length, anchoredSeq }
+  // The phone's own copy of the anchors is enough offline, so show that first.
+  onResult({ ...local, ...checkAnchors(recs, statuses, anchors), onChain: 'checking' })
+  if (anchors.length === 0) return
+  const unknown = await headsNotOnChain(network, anchors)
+  onResult({ ...local, ...checkAnchors(recs, statuses, anchors, unknown), onChain: unknown ? 'confirmed' : 'unreachable' })
+}
+
+const ON_CHAIN = {
+  checking: 'match this phone. Checking Base Sepolia…',
+  confirmed: 'confirmed on Base Sepolia',
+  unreachable: "match this phone's copy. Base Sepolia couldn't be reached to confirm.",
 }
 
 export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<void> }) {
   const [progress, setProgress] = useState<{ done: number; total: number } | undefined>(START)
-  const [result, setResult] = useState<{ recs: Rec[]; statuses: Status[] }>()
+  const [result, setResult] = useState<Result>()
   const [failure, setFailure] = useState<unknown>()
   const [panelOpen, setPanelOpen] = useState(false)
   const [tampered, setTampered] = useState(false)
   const taps = useRef<number[]>([])
   const breakRow = useRef<HTMLLIElement>(null)
 
-  const check = useCallback(
-    () =>
-      checkAll(setProgress)
-        .then(setResult, setFailure)
-        .finally(() => setProgress(undefined)),
-    [],
-  )
+  const latest = useRef(0)
+
+  const check = useCallback(() => {
+    const run = ++latest.current
+    // The online part can finish late; it must never replace the result of a newer check.
+    const ifLatest = (next: Result) => {
+      if (run !== latest.current) return
+      setResult(next)
+      setProgress(undefined)
+    }
+    return checkAll(setProgress, ifLatest).catch((error: unknown) => {
+      setFailure(error)
+      setProgress(undefined)
+    })
+  }, [])
 
   useEffect(() => {
     void check()
@@ -60,11 +92,15 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
     void check()
   }
 
+  const breakAt = result ? result.statuses.findIndex((s) => look(s) === 'broken') : -1
+  const missing = breakAt < 0 ? result?.missing : undefined
+  const intact = result !== undefined && breakAt < 0 && missing === undefined
+
   // Braces matter: newer browsers return a promise here, and React would treat it as a cleanup function.
   const showBreak = () => {
     breakRow.current?.scrollIntoView({ block: 'center' })
   }
-  useEffect(showBreak, [result])
+  useEffect(showBreak, [breakAt, missing])
 
   function tapLogo() {
     const now = Date.now()
@@ -82,7 +118,6 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
     }
   }
 
-  const breakAt = result ? result.statuses.findIndex((s) => look(s) === 'broken') : -1
 
   return (
     <main className="with-bottom-button">
@@ -115,19 +150,24 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
       {failure !== undefined && <ErrorNote message="The check didn't finish. Tap Verify now to try again." cause={failure} />}
       {progress && <progress aria-label="Checking records" value={progress.done} max={progress.total} />}
 
-      {result && breakAt >= 0 && (
+      {result && (breakAt >= 0 || missing !== undefined) && (
         <div role="alert" className="alert">
           <strong>Integrity alert</strong>
           <button type="button" className="link" onClick={showBreak}>
-            Record #{result.recs[breakAt].seq}: {RESULT[result.statuses[breakAt]]}
+            Record #{missing ?? result.recs[breakAt].seq}: {RESULT[missing === undefined ? result.statuses[breakAt] : 'anchor']}
           </button>
         </div>
       )}
       {result && result.recs.length === 0 && <ErrorNote message="No records found. Even a new phone should have one." />}
-      {result && result.recs.length > 0 && breakAt < 0 && (
-        <p role="status" className="all-intact">
-          All {result.recs.length} records intact
-        </p>
+      {intact && result.recs.length > 0 && (
+        <div role="status" className="all-intact">
+          <p>All {result.recs.length} records intact</p>
+          {result.anchorCount > 0 && (
+            <p className="meta">
+              {result.anchorCount} {result.anchorCount === 1 ? 'anchor' : 'anchors'} {ON_CHAIN[result.onChain]}
+            </p>
+          )}
+        </div>
       )}
 
       {result && (
@@ -144,6 +184,8 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
                     #{rec.seq} {KIND[rec.kind]}
                   </strong>
                   <p className="result">{RESULT[status]}</p>
+                  {status === 'anchor' && <p>This record, or one before it, was replaced after it was anchored.</p>}
+                  {status === 'intact' && <AnchorBadge anchored={rec.seq <= result.anchoredSeq} />}
                   <p className="meta">{formatDate(rec.ts)}</p>
                   <p className="hash">
                     {short(rec.prevHash)} → {short(rec.hash)}
@@ -165,6 +207,18 @@ export function Verify({ onRecordsChanged }: { onRecordsChanged: () => Promise<v
               </li>
             )
           })}
+          {missing !== undefined && (
+            <li className="broken" ref={breakRow}>
+              <span className="mark" aria-hidden="true">
+                {MARK.broken}
+              </span>
+              <div className="record">
+                <strong>#{missing}</strong>
+                <p className="result">{RESULT.anchor}</p>
+                <p>This record was anchored, but it is no longer on this phone.</p>
+              </div>
+            </li>
+          )}
         </ol>
       )}
 

@@ -11,11 +11,19 @@ import { Forgot } from './screens/Forgot.tsx'
 import { PatientDetail } from './screens/PatientDetail.tsx'
 import { Patients } from './screens/Patients.tsx'
 import { SetUp } from './screens/SetUp.tsx'
+import { Sync } from './screens/Sync.tsx'
 import { Unlock } from './screens/Unlock.tsx'
 import { Verify } from './screens/Verify.tsx'
 import { useAutoLock } from './useAutoLock.ts'
+import { useSync } from './useSync.ts'
 
-type Screen = { name: 'patients' | 'addPatient' | 'verify' } | { name: 'patient' | 'addVisit'; id: string }
+type Screen = { name: 'patients' | 'addPatient' | 'verify' | 'sync' } | { name: 'patient' | 'addVisit'; id: string }
+
+const TABS = [
+  ['patients', 'Patients'],
+  ['verify', 'Verify'],
+  ['sync', 'Sync'],
+] as const
 
 const HOME: Screen = { name: 'patients' }
 
@@ -49,6 +57,7 @@ export default function App() {
     setScreen(HOME)
   }, [])
   useAutoLock(key !== undefined, lock)
+  const sync = useSync(key !== undefined)
 
   async function open(newKey: CryptoKey) {
     setReady(true)
@@ -84,6 +93,7 @@ export default function App() {
     await append(key, kind, payload)
     // From here the record is saved: reload() reports its own errors, so they never look like a failed save.
     await reload()
+    sync.trigger()
     setScreen({ name: 'patient', id: 'id' in payload ? payload.id : payload.patientId })
     setToast('Saved · encrypted · chained')
     // The record is already saved; a phone without haptics is fine.
@@ -92,6 +102,7 @@ export default function App() {
 
   const patient = 'id' in screen ? records.patients.find((p) => p.id === screen.id) : undefined
   const home = () => setScreen(HOME)
+  const tab = screen.name === 'verify' || screen.name === 'sync' ? screen.name : 'patients'
 
   return (
     <>
@@ -101,6 +112,7 @@ export default function App() {
         <PatientDetail
           patient={patient}
           unreadableVisits={records.unreadable.filter((rec) => rec.kind === 'visit').length}
+          anchoredSeq={sync.anchoredSeq}
           onBack={home}
           onAddVisit={() => setScreen({ name: 'addVisit', id: patient.id })}
         />
@@ -112,6 +124,8 @@ export default function App() {
         />
       ) : screen.name === 'verify' ? (
         <Verify onRecordsChanged={reload} />
+      ) : screen.name === 'sync' ? (
+        <Sync {...sync} />
       ) : (
         <Patients
           records={records}
@@ -121,16 +135,11 @@ export default function App() {
       )}
       {screen.name !== 'addPatient' && screen.name !== 'addVisit' && (
         <nav className="tabs">
-          <button type="button" aria-current={screen.name !== 'verify' ? 'page' : undefined} onClick={home}>
-            Patients
-          </button>
-          <button
-            type="button"
-            aria-current={screen.name === 'verify' ? 'page' : undefined}
-            onClick={() => setScreen({ name: 'verify' })}
-          >
-            Verify
-          </button>
+          {TABS.map(([name, label]) => (
+            <button key={name} type="button" aria-current={tab === name ? 'page' : undefined} onClick={() => setScreen({ name })}>
+              {label}
+            </button>
+          ))}
         </nav>
       )}
       <p role="status" className={toast ? 'toast' : 'toast hidden'}>

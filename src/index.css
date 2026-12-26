@@ -305,6 +305,35 @@ dd {
   overflow-wrap: anywhere;
 }
 
+/* Sync */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e5e5ea;
+  color: #3a3a3c;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.badge svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+a.link {
+  display: flex;
+  align-items: center;
+}
+
 /* Verify */
 
 .title-row {
@@ -432,7 +461,8 @@ progress {
   overflow-wrap: anywhere;
 }
 
-dd.hash {
+dd.hash,
+.selectable {
   user-select: all;
   -webkit-user-select: all;
 }

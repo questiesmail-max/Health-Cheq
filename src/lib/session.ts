@@ -6,6 +6,8 @@ const VERIFIER = 'health-cheq'
 
 export const isSetUp = async () => (await db.setup.get('setup')) !== undefined
 
+export const storageIsProtected = async () => (await db.setup.get('setup'))?.persisted
+
 export async function setUp(passphrase: string) {
   const salt = newSalt()
   const key = await deriveKey(passphrase, salt)

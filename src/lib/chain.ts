@@ -44,7 +44,7 @@ export function append(key: CryptoKey, kind: Rec['kind'], payload: unknown): Pro
   return write
 }
 
-export type Status = 'intact' | 'content' | 'signature' | 'order' | 'unverified'
+export type Status = 'intact' | 'content' | 'signature' | 'order' | 'anchor' | 'unverified'
 
 async function checkRecord(rec: Rec, previous: Rec | undefined, publicKey: CryptoKey | undefined): Promise<Status> {
   if ((await hashRecord(rec)) !== rec.hash) return 'content'
