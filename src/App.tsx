@@ -7,6 +7,7 @@ import { demoRecords } from './lib/demo.ts'
 import { deleteExports, exportForClinic } from './lib/exportFhir.ts'
 import { readRecords, type Records, type VisitView } from './lib/patients.ts'
 import { isSetUp } from './lib/session.ts'
+import { About } from './screens/About.tsx'
 import { AddPatient } from './screens/AddPatient.tsx'
 import { AddVisit } from './screens/AddVisit.tsx'
 import { Forgot } from './screens/Forgot.tsx'
@@ -20,7 +21,7 @@ import { useAutoLock } from './useAutoLock.ts'
 import { useMesh } from './useMesh.ts'
 import { useSync } from './useSync.ts'
 
-type Screen = { name: 'patients' | 'add' | 'verify' | 'sync' } | { name: 'patient'; id: string } | { name: 'addVisit'; id: string; correcting?: VisitView }
+type Screen = { name: 'patients' | 'add' | 'verify' | 'sync' | 'about' } | { name: 'patient'; id: string } | { name: 'addVisit'; id: string; correcting?: VisitView }
 
 const TABS = [
   ['patients', 'Patients'],
@@ -144,7 +145,7 @@ export default function App() {
 
   const patient = 'id' in screen ? records.patients.find((p) => p.id === screen.id) : undefined
   const home = () => setScreen(HOME)
-  const tab = screen.name === 'patient' ? 'patients' : screen.name
+  const tab = screen.name === 'patient' ? 'patients' : screen.name === 'about' ? 'sync' : screen.name
 
   return (
     <>
@@ -173,7 +174,9 @@ export default function App() {
       ) : screen.name === 'verify' ? (
         <Verify onRecordsChanged={reload} />
       ) : screen.name === 'sync' ? (
-        <Sync {...sync} mesh={mesh} onExport={records.patients.length > 0 ? () => exportForClinic(key) : undefined} />
+        <Sync {...sync} mesh={mesh} onExport={records.patients.length > 0 ? () => exportForClinic(key) : undefined} onAbout={() => setScreen({ name: 'about' })} />
+      ) : screen.name === 'about' ? (
+        <About onBack={() => setScreen({ name: 'sync' })} />
       ) : (
         <Patients
           records={records}

@@ -1,6 +1,5 @@
-import { Browser } from '@capacitor/browser'
 import { useEffect, useState } from 'react'
-import { ErrorNote, Header } from '../components.tsx'
+import { ErrorNote, ExternalLink, Header } from '../components.tsx'
 import { ExportButton } from '../ExportButton.tsx'
 import { formatDate, shortId } from '../format.ts'
 import type { Anchor } from '../lib/db.ts'
@@ -16,22 +15,10 @@ const FAILED = "Couldn't anchor yet. Your records are safe on this phone. Check 
 
 function BasescanLink({ txHash, label }: { txHash: Anchor['txHash']; label: string }) {
   if (!txHash) return <p className="meta">Already on Base Sepolia, from an earlier try or a nearby phone.</p>
-  const url = explorerUrl(txHash)
-  return (
-    <a
-      className="link"
-      href={url}
-      onClick={(e) => {
-        e.preventDefault()
-        void Browser.open({ url })
-      }}
-    >
-      {label}
-    </a>
-  )
+  return <ExternalLink url={explorerUrl(txHash)} label={label} />
 }
 
-export function Sync({ anchors, pending, held, busy, error, trigger, mesh, onExport }: SyncProps & { mesh: Mesh; onExport?: () => Promise<string> }) {
+export function Sync({ anchors, pending, held, busy, error, trigger, mesh, onExport, onAbout }: SyncProps & { mesh: Mesh; onExport?: () => Promise<string>; onAbout: () => void }) {
   const [funds, setFunds] = useState<Funds>()
   const [protectedStorage, setProtectedStorage] = useState<boolean>()
   const done = anchors.filter((a) => a.status === 'anchored').sort((a, b) => b.seq - a.seq)
@@ -129,6 +116,9 @@ export function Sync({ anchors, pending, held, busy, error, trigger, mesh, onExp
       )}
 
       {onExport && <ExportButton label="Export all patients" onExport={onExport} />}
+      <button type="button" className="link" onClick={onAbout}>
+        About & privacy
+      </button>
 
       <div className="bottom-bar">
         <button type="button" className="primary" disabled={busy || (pending === 0 && held.every((h) => h.anchored))} onClick={() => trigger(true)}>

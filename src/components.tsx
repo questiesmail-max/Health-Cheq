@@ -1,3 +1,4 @@
+import { Browser } from '@capacitor/browser'
 import type { InputHTMLAttributes, ReactNode } from 'react'
 import { BaseError } from 'viem'
 import type { Flags } from './lib/vitals.ts'
@@ -89,6 +90,21 @@ export function Header({ title, onBack }: { title: string; onBack?: () => void }
       )}
       <h1>{title}</h1>
     </header>
+  )
+}
+
+export function ExternalLink({ url, label }: { url: string; label: string }) {
+  return (
+    <a
+      className="link"
+      href={url}
+      onClick={(e) => {
+        e.preventDefault()
+        void Browser.open({ url })
+      }}
+    >
+      {label}
+    </a>
   )
 }
 
