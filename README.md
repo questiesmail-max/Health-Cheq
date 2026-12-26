@@ -1,32 +1,18 @@
-# React + TypeScript + Vite
+# Health Cheq
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Health records that survive no signal, and show any change.
 
-Currently, two official plugins are available:
+An offline-first iPhone app for Thai village health volunteers making home visits with no signal.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Run
 
-## React Compiler
+Needs Node 24. The iPhone app also needs a Mac with Xcode 27.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+cp .env.example .env.local   # then fill in VITE_ALCHEMY_URL (a Base Sepolia RPC URL)
+npm run dev                  # develop in the browser
+npm run build && npx cap sync ios && npx cap open ios   # then press Run in Xcode
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+© 2026 Thanaphat Chatsungnoen. Licensed under AGPL-3.0-only, see LICENSE.
