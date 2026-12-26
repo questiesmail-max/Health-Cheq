@@ -51,7 +51,7 @@ async function checkAll(onProgress: (progress: { done: number; total: number }) 
   const [recs, { anchors, anchoredSeq }] = await Promise.all([db.records.toArray(), syncStatus()])
   const statuses = await verifyChain(recs, (done) => onProgress({ done, total: recs.length }))
   const witnesses = new Map(await Promise.all(recs.filter((rec) => rec.kind === 'witness').map(describeWitness)))
-  const local = { recs, witnesses, anchorCount: anchors.length, anchoredSeq }
+  const local = { recs, witnesses, anchorCount: anchors.filter((a) => a.status === 'anchored').length, anchoredSeq }
   // The phone's own copy of the anchors is enough offline, so show that first.
   onResult({ ...local, ...checkAnchors(recs, statuses, anchors), onChain: 'checking' })
   if (anchors.length === 0) return
