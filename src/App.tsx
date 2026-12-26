@@ -1,14 +1,119 @@
-import { useOnline } from './useOnline.ts'
+import { Haptics, ImpactStyle } from '@capacitor/haptics'
+import { useCallback, useEffect, useState } from 'react'
+import { ErrorNote } from './components.tsx'
+import { append } from './lib/chain.ts'
+import { db } from './lib/db.ts'
+import { readRecords, type Records } from './lib/patients.ts'
+import { isSetUp } from './lib/session.ts'
+import { AddPatient } from './screens/AddPatient.tsx'
+import { AddVisit } from './screens/AddVisit.tsx'
+import { Forgot } from './screens/Forgot.tsx'
+import { PatientDetail } from './screens/PatientDetail.tsx'
+import { Patients } from './screens/Patients.tsx'
+import { SetUp } from './screens/SetUp.tsx'
+import { Unlock } from './screens/Unlock.tsx'
+import { useAutoLock } from './useAutoLock.ts'
+
+type Screen = { name: 'patients' | 'addPatient' } | { name: 'patient' | 'addVisit'; id: string }
+
+const HOME: Screen = { name: 'patients' }
 
 export default function App() {
-  const online = useOnline()
+  const [ready, setReady] = useState<boolean>()
+  const [failure, setFailure] = useState<unknown>()
+  const [forgot, setForgot] = useState(false)
+  // The key and the decrypted records live only in memory.
+  const [key, setKey] = useState<CryptoKey>()
+  const [records, setRecords] = useState<Records>()
+  const [screen, setScreen] = useState<Screen>(HOME)
+  const [toast, setToast] = useState('')
+
+  useEffect(() => {
+    isSetUp().then(setReady, setFailure)
+  }, [])
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [screen])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(''), 3000)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  const lock = useCallback(() => {
+    setKey(undefined)
+    setRecords(undefined)
+    setScreen(HOME)
+  }, [])
+  useAutoLock(key !== undefined, lock)
+
+  async function open(newKey: CryptoKey) {
+    setReady(true)
+    setRecords(await readRecords(newKey, await db.records.toArray()))
+    setKey(newKey)
+  }
+
+  if (failure !== undefined) {
+    return (
+      <main>
+        <ErrorNote message="Can't open the records on this phone. Close the app and open it again." cause={failure} />
+      </main>
+    )
+  }
+  if (ready === undefined) return null
+  if (!key || !records) {
+    if (!ready) return <SetUp onUnlocked={(k) => void open(k).catch(setFailure)} />
+    if (forgot) return <Forgot onBack={() => setForgot(false)} />
+    return <Unlock onUnlocked={(k) => void open(k).catch(setFailure)} onForgot={() => setForgot(true)} />
+  }
+
+  async function save(kind: 'patient' | 'visit', payload: { id: string } | { patientId: string }) {
+    if (!key) return
+    await append(key, kind, payload)
+    // From here the record is saved, so a reload problem must not look like a failed save.
+    try {
+      setRecords(await readRecords(key, await db.records.toArray()))
+    } catch (error) {
+      return setFailure(error)
+    }
+    setScreen({ name: 'patient', id: 'id' in payload ? payload.id : payload.patientId })
+    setToast('Saved · encrypted')
+    // The record is already saved; a phone without haptics is fine.
+    Haptics.impact({ style: ImpactStyle.Light }).catch(() => {})
+  }
+
+  const patient = 'id' in screen ? records.patients.find((p) => p.id === screen.id) : undefined
+  const home = () => setScreen(HOME)
 
   return (
-    <main>
-      <h1>Health Cheq</h1>
-      <p role="status" className={online ? 'status online' : 'status offline'}>
-        {online ? 'Online' : 'Offline'}
+    <>
+      {screen.name === 'addPatient' ? (
+        <AddPatient patients={records.patients} onBack={home} onSave={(p) => save('patient', p)} />
+      ) : screen.name === 'patient' && patient ? (
+        <PatientDetail
+          patient={patient}
+          unreadableVisits={records.unreadable.filter((rec) => rec.kind === 'visit').length}
+          onBack={home}
+          onAddVisit={() => setScreen({ name: 'addVisit', id: patient.id })}
+        />
+      ) : screen.name === 'addVisit' && patient ? (
+        <AddVisit
+          patient={patient}
+          onBack={() => setScreen({ name: 'patient', id: patient.id })}
+          onSave={(v) => save('visit', v)}
+        />
+      ) : (
+        <Patients
+          records={records}
+          onOpen={(id) => setScreen({ name: 'patient', id })}
+          onAdd={() => setScreen({ name: 'addPatient' })}
+        />
+      )}
+      <p role="status" className={toast ? 'toast' : 'toast hidden'}>
+        {toast}
       </p>
-    </main>
+    </>
   )
 }
